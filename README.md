@@ -28,51 +28,59 @@ open-source `wavesim` package), and `Setup`/`submit` describes the device with p
 mode sources and sub-pixel averaging where the feature needs the service.
 
 ## Examples
+Grid is the largest solve of an example, in millions of voxels including the absorbing
+boundaries.
 
 ### Free space & imaging
-| Example | Solves | What it shows |
-|---|---|---|
-| [`mx_metalens`](free_space_imaging/mx_metalens) | Maxwell 3-D | A flat, wavelength-thin lens (blazed surface-relief kinoform) focuses a plane wave to a diffraction-limited Airy spot; focal cone, spot size and NA. |
-| [`mx_metalens_large_aperture`](free_space_imaging/mx_metalens_large_aperture) | Maxwell 3-D | A 32 μm amorphous-silicon pillar metalens for the near infrared, solved whole with no periodic boundaries: pillars given as one GDS layer with sub-pixel averaging, their phase library calibrated from unit-cell solves, the exit field carried to the focus by the angular spectrum, spot against the diffraction limit and focusing efficiency. Scales to 100 μm apertures. |
-| [`mx_metalens_2d`](free_space_imaging/mx_metalens_2d) | Maxwell 2-D | A 2-D cross-section of the flat lens: the smallest example of a metalens focus. |
-| [`mx_microlens`](free_space_imaging/mx_microlens) | Maxwell 2-D | A CMOS sensor microlens a few wavelengths across: focus, angular response over a chief-ray-angle sweep, crosstalk into neighbouring pixels. |
-| [`hmhz_hologram_cgh`](free_space_imaging/hmhz_hologram_cgh) | Helmholtz 3-D | A Gerchberg–Saxton kinoform reconstructs an image in mid-air by diffraction; rigorous full-wave result against the thin-screen Fourier prediction. |
-| [`hmhz_bessel_vortex`](free_space_imaging/hmhz_bessel_vortex) | Helmholtz 3-D | A Bessel beam over ~100 wavelengths: non-diffracting core, self-healing past an obstacle, and an optical vortex. |
+| Example | Solves | Grid (Mvoxel) | What it shows |
+|---|---|---:|---|
+| [`mx_metalens`](free_space_imaging/mx_metalens) | Maxwell 3-D | 347 | A flat, wavelength-thin lens (blazed surface-relief kinoform) focuses a plane wave to a diffraction-limited Airy spot; focal cone, spot size and NA. |
+| [`mx_metalens_large_aperture`](free_space_imaging/mx_metalens_large_aperture) | Maxwell 3-D | 216 | A 32 μm amorphous-silicon pillar metalens for the near infrared, solved whole with no periodic boundaries: pillars given as one GDS layer with sub-pixel averaging, their phase library calibrated from unit-cell solves, the exit field carried to the focus by the angular spectrum, spot against the diffraction limit and focusing efficiency. Scales to 100 μm apertures. |
+| [`mx_metalens_2d`](free_space_imaging/mx_metalens_2d) | Maxwell 2-D | 0.52 | A 2-D cross-section of the flat lens: the smallest example of a metalens focus. |
+| [`mx_microlens`](free_space_imaging/mx_microlens) | Maxwell 2-D | 0.10 | A CMOS sensor microlens a few wavelengths across: focus, angular response over a chief-ray-angle sweep, crosstalk into neighbouring pixels. |
+| [`hmhz_hologram_cgh`](free_space_imaging/hmhz_hologram_cgh) | Helmholtz 3-D | 392 | A Gerchberg–Saxton kinoform reconstructs an image in mid-air by diffraction; rigorous full-wave result against the thin-screen Fourier prediction. |
+| [`hmhz_bessel_vortex`](free_space_imaging/hmhz_bessel_vortex) | Helmholtz 3-D | 27.7 | A Bessel beam over ~100 wavelengths: non-diffracting core, self-healing past an obstacle, and an optical vortex. |
 
 ### Scattering
-| Example | Solves | What it shows |
-|---|---|---|
-| [`hmhz_random_microspheres`](scattering/hmhz_random_microspheres) | Helmholtz 3-D | A plane wave through a slab of randomly packed microspheres develops volumetric speckle from multiple coherent scattering. |
-| [`hmhz_random_microspheres_opaque`](scattering/hmhz_random_microspheres_opaque) | Helmholtz 3-D | The opaque, diffusive regime: speckle contrast and grain size, with a convergence plot. |
-| [`mx_buried_ellipsoid`](scattering/mx_buried_ellipsoid) | Maxwell 3-D | An ellipsoidal inclusion buried in a dielectric slab, lit obliquely in TE and TM: the field scattered by the inclusion alone (sample minus reference run), side and top cuts, and the angular spectrum of the light scattered back out of the surface. |
-| [`mx_rough_mirror`](scattering/mx_rough_mirror) | Maxwell 3-D | A metal mirror with a random, non-periodic rough surface, lit obliquely in TE and TM: specular spot against diffuse halo in the reflected angular spectrum, flat reflectance against Fresnel, specular share against the Kirchhoff estimate. |
+| Example | Solves | Grid (Mvoxel) | What it shows |
+|---|---|---:|---|
+| [`hmhz_random_microspheres`](scattering/hmhz_random_microspheres) | Helmholtz 3-D | 16.6 | A plane wave through a slab of randomly packed microspheres develops volumetric speckle from multiple coherent scattering. |
+| [`hmhz_random_microspheres_opaque`](scattering/hmhz_random_microspheres_opaque) | Helmholtz 3-D | 177 | The opaque, diffusive regime: speckle contrast and grain size, with a convergence plot. |
+| [`mx_buried_ellipsoid`](scattering/mx_buried_ellipsoid) | Maxwell 3-D | 13.4 | An ellipsoidal inclusion buried in a dielectric slab, lit obliquely in TE and TM: the field scattered by the inclusion alone (sample minus reference run), side and top cuts, and the angular spectrum of the light scattered back out of the surface. |
+| [`mx_rough_mirror`](scattering/mx_rough_mirror) | Maxwell 3-D | 55.2 | A metal mirror with a random, non-periodic rough surface, lit obliquely in TE and TM: specular spot against diffuse halo in the reflected angular spectrum, flat reflectance against Fresnel, specular share against the Kirchhoff estimate. |
 
 ### Photonic crystals
-| Example | Solves | What it shows |
-|---|---|---|
-| [`mx_photonic_crystal`](photonic_crystals/mx_photonic_crystal) | Maxwell 2-D | A finite square lattice of rods swept in wavelength reveals the photonic bandgap; true transmittance. |
-| [`mx_pc_waveguide_bend`](photonic_crystals/mx_pc_waveguide_bend) | Maxwell 2-D | A line defect guides light around a sharp 90° bend, confined by the bandgap. |
+| Example | Solves | Grid (Mvoxel) | What it shows |
+|---|---|---:|---|
+| [`mx_photonic_crystal`](photonic_crystals/mx_photonic_crystal) | Maxwell 2-D | 1.2 | A finite square lattice of rods swept in wavelength reveals the photonic bandgap; true transmittance. |
+| [`mx_pc_waveguide_bend`](photonic_crystals/mx_pc_waveguide_bend) | Maxwell 2-D | 1.0 | A line defect guides light around a sharp 90° bend, confined by the bandgap. |
 
 ### Image sensors
-| Example | Solves | What it shows |
-|---|---|---|
-| [`mx_ipa_light_trapping`](image_sensors/mx_ipa_light_trapping) | Maxwell 3-D | Inverted-pyramid light trapping in a CMOS image-sensor surface (Yokogawa et al., *Sci. Rep.* 7:3832): one periodic cell, NIR absorption enhancement against a flat surface. |
-| [`mx_ipa_pixel`](image_sensors/mx_ipa_pixel) | Maxwell 3-D | The full back-illuminated pixel (microlens, inverted pyramids, deep-trench isolation): sensitivity of three surfaces, and optical crosstalk with only the centre pixel lit. |
+| Example | Solves | Grid (Mvoxel) | What it shows |
+|---|---|---:|---|
+| [`mx_ipa_light_trapping`](image_sensors/mx_ipa_light_trapping) | Maxwell 3-D | 2.6 | Inverted-pyramid light trapping in a CMOS image-sensor surface (Yokogawa et al., *Sci. Rep.* 7:3832): one periodic cell, NIR absorption enhancement against a flat surface. |
+| [`mx_ipa_pixel`](image_sensors/mx_ipa_pixel) | Maxwell 3-D | 176 | The full back-illuminated pixel (microlens, inverted pyramids, deep-trench isolation): sensitivity of three surfaces, and optical crosstalk with only the centre pixel lit. |
 
 ### Semiconductor inspection
-| Example | Solves | What it shows |
-|---|---|---|
-| [`mx_nand_defects`](inspection/mx_nand_defects) | Maxwell 3-D | A 3D-NAND stack (tungsten/oxide layers, conical plug holes) with a buried tungsten bridge at four depths, a void and tungsten residue: bright-field difference images through an NA 0.9 objective, and the defect signal against depth. |
+| Example | Solves | Grid (Mvoxel) | What it shows |
+|---|---|---:|---|
+| [`mx_nand_defects`](inspection/mx_nand_defects) | Maxwell 3-D | 34.6 | A 3D-NAND stack (tungsten/oxide layers, conical plug holes) with a buried tungsten bridge at four depths, a void and tungsten residue: bright-field difference images through an NA 0.9 objective, and the defect signal against depth. |
 
 ### Fibers
-| Example | Solves | What it shows |
-|---|---|---|
-| [`mx_fewmode_fiber`](fibers/mx_fewmode_fiber) | Maxwell 3-D | A step-index fiber guiding LP01 and LP11 only, launched with its own modes and followed for 350 μm: LP01 alone keeps its profile and its phase advance returns the solved effective index; LP01 and LP11 together beat, the length predicted from the two solved indices against the one measured from the field; a thinner single-mode fiber butt-joined with a lateral offset splits its light between the two modes, the shares read from the field after the joint. |
+| Example | Solves | Grid (Mvoxel) | What it shows |
+|---|---|---:|---|
+| [`mx_fewmode_fiber`](fibers/mx_fewmode_fiber) | Maxwell 3-D | 74.3 | A step-index fiber guiding LP01 and LP11 only, launched with its own modes and followed for 350 μm: LP01 alone keeps its profile and its phase advance returns the solved effective index; LP01 and LP11 together beat, the length predicted from the two solved indices against the one measured from the field; a thinner single-mode fiber butt-joined with a lateral offset splits its light between the two modes, the shares read from the field after the joint. |
+
+### Biomedical optics
+| Example | Solves | Grid (Mvoxel) | What it shows |
+|---|---|---:|---|
+| [`hmhz_oct_beam_tissue_3d`](biomedical/hmhz_oct_beam_tissue_3d) | Helmholtz 3-D | 330 | An OCT sample-arm beam at 1300 nm focused 150 μm deep into dermis, modelled as a power-law random index: the focus against clear tissue, the decay of the unscattered beam against the mean free path, and the light returned to the fibre over four tissue realisations against first-order estimates. |
+| [`hmhz_oct_beam_capillary_3d`](biomedical/hmhz_oct_beam_capillary_3d) | Helmholtz 3-D | 330 | The same beam focused onto a dermal capillary with red blood cells in single file, the cells drawn from a mesh with sub-pixel averaging: the capillary's backscattered signature and its shadow on the forward field, over four tissue realisations. |
 
 ### Techniques
-| Example | Solves | What it shows |
-|---|---|---|
-| [`hmhz_pulse2d`](techniques/hmhz_pulse2d) | Helmholtz 2-D | Time-domain pulse propagation from a frequency sweep: CW solves across a Gaussian spectrum, stacked and inverse-Fourier-transformed into an animation. |
+| Example | Solves | Grid (Mvoxel) | What it shows |
+|---|---|---:|---|
+| [`hmhz_pulse2d`](techniques/hmhz_pulse2d) | Helmholtz 2-D | 0.019 | Time-domain pulse propagation from a frequency sweep: CW solves across a Gaussian spectrum, stacked and inverse-Fourier-transformed into an animation. |
 
 ### Integrated photonics
 These launch the guides' own modes with the engine's full-vector mode source, which the
@@ -80,21 +88,22 @@ service solves from the device's cross-section (as does the few-mode fiber above
 coupler and the MMI splitter draw their guides as boxes on a grid coarser along the
 propagation axis than across it.
 
-| Example | Solves | What it shows |
-|---|---|---|
-| [`mx_grating_coupler`](photonics/mx_grating_coupler) | Maxwell 3-D | A fibre-to-chip grating coupler on 220 nm SOI, launched with the guide's own fundamental mode, solved and driven by the engine; the device given as a voxel array, as an array refined over the grating, and as sub-pixel boxes, with the beam angle compared. |
-| [`mx_mmi_splitter`](photonics/mx_mmi_splitter) | Maxwell 3-D | A 1×2 multimode-interference splitter launched with the access guide's own mode: section length and output positions as design inputs, the self-imaging split read from the full-wave field. |
-| [`mx_directional_coupler`](photonics/mx_directional_coupler) | Maxwell 3-D | Two side-by-side SOI guides exchange power by supermode beating; laid out for a design coupling length and launched as the engine's two supermodes, whose solved indices predict the coupling length the run then measures from the field. |
+| Example | Solves | Grid (Mvoxel) | What it shows |
+|---|---|---:|---|
+| [`mx_grating_coupler`](photonics/mx_grating_coupler) | Maxwell 3-D | 334 | A fibre-to-chip grating coupler on 220 nm SOI, launched with the guide's own fundamental mode, solved and driven by the engine; the device given as a voxel array, as an array refined over the grating, and as sub-pixel boxes, with the beam angle compared. |
+| [`mx_mmi_splitter`](photonics/mx_mmi_splitter) | Maxwell 3-D | 54.0 | A 1×2 multimode-interference splitter launched with the access guide's own mode: section length and output positions as design inputs, the self-imaging split read from the full-wave field. |
+| [`mx_directional_coupler`](photonics/mx_directional_coupler) | Maxwell 3-D | 37.2 | Two side-by-side SOI guides exchange power by supermode beating; laid out for a design coupling length and launched as the engine's two supermodes, whose solved indices predict the coupling length the run then measures from the field. |
 
 ## Which example shows what
 | Feature | Examples |
 |---|---|
-| Monitors | `mx_fewmode_fiber`, `mx_metalens`, `mx_metalens_large_aperture`, `mx_ipa_light_trapping`, `mx_ipa_pixel`, `mx_nand_defects`, `mx_directional_coupler`, `mx_grating_coupler`, `mx_mmi_splitter`, `mx_buried_ellipsoid`, `mx_rough_mirror` |
+| Monitors | `mx_fewmode_fiber`, `mx_metalens`, `mx_metalens_large_aperture`, `mx_ipa_light_trapping`, `mx_ipa_pixel`, `mx_nand_defects`, `mx_directional_coupler`, `mx_grating_coupler`, `mx_mmi_splitter`, `mx_buried_ellipsoid`, `mx_rough_mirror`, `hmhz_oct_beam_tissue_3d`, `hmhz_oct_beam_capillary_3d` |
 | Per-axis (anisotropic) voxel sizes | `mx_directional_coupler`, `mx_mmi_splitter` |
-| Sub-pixel averaging on the service | `mx_grating_coupler`, `mx_buried_ellipsoid`, `mx_fewmode_fiber`, `mx_metalens_large_aperture` |
+| Sub-pixel averaging on the service | `mx_grating_coupler`, `mx_buried_ellipsoid`, `mx_fewmode_fiber`, `mx_metalens_large_aperture`, `hmhz_oct_beam_capillary_3d` |
 | Mode sources | `mx_fewmode_fiber`, `mx_directional_coupler`, `mx_grating_coupler`, `mx_mmi_splitter` |
 | Primitives (`Box`, `Ellipsoid`) | `mx_directional_coupler`, `mx_grating_coupler`, `mx_mmi_splitter`, `mx_buried_ellipsoid` |
 | GDSII layout (`Gds`) | `mx_metalens_large_aperture` |
+| STL mesh (`Stl`) | `hmhz_oct_beam_capillary_3d` |
 
 ## Size
 Solves is the number of solves an example submits; grid and memory are for its largest solve,
@@ -123,3 +132,5 @@ estimates it.
 | `mx_grating_coupler` | 1 | 334 | 17.4 |
 | `mx_mmi_splitter` | 1 | 54.0 | 4.02 |
 | `mx_directional_coupler` | 1 | 37.2 | 1.94 |
+| `hmhz_oct_beam_tissue_3d` | 5 | 330 | 10.0 |
+| `hmhz_oct_beam_capillary_3d` | 9 | 330 | 10.0 |

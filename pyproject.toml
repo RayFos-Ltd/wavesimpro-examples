@@ -1,7 +1,7 @@
 [project]
 name = "wavesimpro-examples"
 version = "0.1.0"
-description = "Advanced examples for the wavesimpro client: metalenses, scattering, photonic crystals, image sensors, inspection, fibers and integrated photonics"
+description = "Advanced examples for the wavesimpro client: metalenses, scattering, photonic crystals, image sensors, inspection, fibers, biomedical optics and integrated photonics"
 readme = "README.md"
 requires-python = ">=3.11, <4.0"
 license = "LGPL-2.1-only"

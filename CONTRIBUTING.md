@@ -36,8 +36,8 @@ notebook outside a release. A script that is not paired yet gets its header with
   places them in a Studio folder named `NAME`. Save at least one figure to `OUTPUT_DIR`.
 - Helpers come from `wsutils`, the `wavesimpro` client and the scientific Python stack; an
   example imports nothing from outside its own folder.
-- Add a row to the README's table for its theme and to its size table, and add the example to
-  the feature table where it applies.
+- Add a row to the README's table for its theme, with the grid of its largest solve in Mvoxel,
+  and to its size table, and add the example to the feature table where it applies.
 
 ## Checks
 CI compiles the scripts, checks that each `.py` is a valid Jupytext percent pair and that it
