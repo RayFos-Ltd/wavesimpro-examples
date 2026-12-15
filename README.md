@@ -32,7 +32,7 @@ Grid is the largest solve of an example, in millions of voxels including the abs
 boundaries.
 
 ### Scattering & biomedical optics
-| | Example | Equation | Grid (Mvoxel) | What it shows |
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Example | Equation | Grid (Mvoxel) | What it shows |
 |---|---|---|---:|---|
 | <a href="scattering/hmhz_random_microspheres"><img src="thumbnails/hmhz_random_microspheres.jpg" width="240"></a> | [`hmhz_random_microspheres`](scattering/hmhz_random_microspheres) | Helmholtz 3-D | 16.6 | A plane wave through a slab of randomly packed microspheres develops volumetric speckle from multiple coherent scattering. |
 | <a href="scattering/hmhz_random_microspheres_opaque"><img src="thumbnails/hmhz_random_microspheres_opaque.png" width="240"></a> | [`hmhz_random_microspheres_opaque`](scattering/hmhz_random_microspheres_opaque) | Helmholtz 3-D | 177 | The opaque, diffusive regime: speckle contrast and grain size, with a convergence plot. |
@@ -42,7 +42,7 @@ boundaries.
 | <a href="biomedical/hmhz_oct_beam_capillary_3d"><img src="thumbnails/hmhz_oct_beam_capillary_3d.png" width="240"></a> | [`hmhz_oct_beam_capillary_3d`](biomedical/hmhz_oct_beam_capillary_3d) | Helmholtz 3-D | 330 | The same beam focused onto a dermal capillary with red blood cells in single file, the cells drawn from a mesh with sub-pixel averaging: the capillary's backscattered signature and its shadow on the forward field, over four tissue realisations. |
 
 ### Image sensors & semiconductor inspection
-| | Example | Equation | Grid (Mvoxel) | What it shows |
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Example | Equation | Grid (Mvoxel) | What it shows |
 |---|---|---|---:|---|
 | <a href="image_sensors/mx_ipa_light_trapping"><img src="thumbnails/mx_ipa_light_trapping.png" width="240"></a> | [`mx_ipa_light_trapping`](image_sensors/mx_ipa_light_trapping) | Maxwell 3-D | 2.6 | Inverted-pyramid light trapping in a CMOS image-sensor surface (Yokogawa et al., *Sci. Rep.* 7:3832): one periodic cell, NIR absorption enhancement against a flat surface. |
 | <a href="image_sensors/mx_ipa_pixel"><img src="thumbnails/mx_ipa_pixel.png" width="240"></a> | [`mx_ipa_pixel`](image_sensors/mx_ipa_pixel) | Maxwell 3-D | 176 | The full back-illuminated pixel (microlens, inverted pyramids, deep-trench isolation): sensitivity of three surfaces, and optical crosstalk with only the centre pixel lit. |
@@ -53,7 +53,7 @@ boundaries.
 The photonics examples launch the guides' own modes with the engine's full-vector mode source,
 which the service solves from the device's cross-section (as does the few-mode fiber below).
 
-| | Example | Equation | Grid (Mvoxel) | What it shows |
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Example | Equation | Grid (Mvoxel) | What it shows |
 |---|---|---|---:|---|
 | <a href="photonics/mx_grating_coupler"><img src="thumbnails/mx_grating_coupler.png" width="240"></a> | [`mx_grating_coupler`](photonics/mx_grating_coupler) | Maxwell 3-D | 334 | A fibre-to-chip grating coupler on 220 nm SOI, launched with the guide's own fundamental mode, solved and driven by the engine; the device is drawn as boxes, sub-pixel averaged by the service, and the run measures the angle of the emitted beam. |
 | <a href="photonics/mx_mmi_splitter"><img src="thumbnails/mx_mmi_splitter.png" width="240"></a> | [`mx_mmi_splitter`](photonics/mx_mmi_splitter) | Maxwell 3-D | 54.0 | A 1×2 multimode-interference splitter launched with the access guide's own mode: section length and output positions as design inputs, the self-imaging split read from the full-wave field. |
@@ -63,12 +63,12 @@ which the service solves from the device's cross-section (as does the few-mode f
 | <a href="photonic_crystals/mx_pc_waveguide_bend"><img src="thumbnails/mx_pc_waveguide_bend.jpg" width="240"></a> | [`mx_pc_waveguide_bend`](photonic_crystals/mx_pc_waveguide_bend) | Maxwell 2-D | 1.0 | A line defect guides light around a sharp 90° bend, confined by the bandgap. |
 
 ### Fibers
-| | Example | Equation | Grid (Mvoxel) | What it shows |
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Example | Equation | Grid (Mvoxel) | What it shows |
 |---|---|---|---:|---|
 | <a href="fibers/mx_fewmode_fiber"><img src="thumbnails/mx_fewmode_fiber.png" width="240"></a> | [`mx_fewmode_fiber`](fibers/mx_fewmode_fiber) | Maxwell 3-D | 74.3 | A step-index fiber guiding LP01 and LP11 only, launched with its own modes and followed for 350 μm: LP01 alone keeps its profile and its phase advance returns the solved effective index; LP01 and LP11 together beat, the length predicted from the two solved indices against the one measured from the field; a thinner single-mode fiber butt-joined with a lateral offset splits its light between the two modes, the shares read from the field after the joint. |
 
 ### Free space & imaging
-| | Example | Equation | Grid (Mvoxel) | What it shows |
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Example | Equation | Grid (Mvoxel) | What it shows |
 |---|---|---|---:|---|
 | <a href="free_space_imaging/mx_metalens"><img src="thumbnails/mx_metalens.png" width="240"></a> | [`mx_metalens`](free_space_imaging/mx_metalens) | Maxwell 3-D | 347 | A flat, wavelength-thin lens (blazed surface-relief kinoform) focuses a plane wave to a diffraction-limited Airy spot; focal cone, spot size and NA. |
 | <a href="free_space_imaging/mx_metalens_large_aperture"><img src="thumbnails/mx_metalens_large_aperture.png" width="240"></a> | [`mx_metalens_large_aperture`](free_space_imaging/mx_metalens_large_aperture) | Maxwell 3-D | 216 | A 32 μm amorphous-silicon pillar metalens for the near infrared, solved whole with no periodic boundaries: pillars given as one GDS layer with sub-pixel averaging, their phase library calibrated from unit-cell solves, the exit field carried to the focus by the angular spectrum, spot against the diffraction limit and focusing efficiency. Scales to 100 μm apertures. |
@@ -77,7 +77,7 @@ which the service solves from the device's cross-section (as does the few-mode f
 | <a href="free_space_imaging/hmhz_bessel_vortex"><img src="thumbnails/hmhz_bessel_vortex.png" width="240"></a> | [`hmhz_bessel_vortex`](free_space_imaging/hmhz_bessel_vortex) | Helmholtz 3-D | 27.7 | A Bessel beam over ~100 wavelengths: non-diffracting core, self-healing past an obstacle, and an optical vortex. |
 
 ### Techniques
-| | Example | Equation | Grid (Mvoxel) | What it shows |
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Example | Equation | Grid (Mvoxel) | What it shows |
 |---|---|---|---:|---|
 | <a href="techniques/hmhz_pulse2d"><img src="thumbnails/hmhz_pulse2d.png" width="240"></a> | [`hmhz_pulse2d`](techniques/hmhz_pulse2d) | Helmholtz 2-D | 0.019 | Time-domain pulse propagation from a frequency sweep: CW solves across a Gaussian spectrum, stacked and inverse-Fourier-transformed into an animation. |
 
