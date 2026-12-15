@@ -31,9 +31,9 @@
 #
 # | surface | paper A | paper FOM | this model (default run) |
 # |---|---|---|---|
-# | flat | 12.5 % | 1.00 | 12.1 % (analytic Fresnel 12.07 %) |
-# | IPA pitch 400 nm | 16.5 % | 1.32 | 15.8 %, FOM 1.31 |
-# | IPA pitch 540 nm | 18.1 % | 1.43 (optimum) | 17.9 %, FOM 1.48 |
+# | flat | 12.5 % | 1.00 | 12.0 % (analytic Fresnel 12.07 %) |
+# | IPA pitch 400 nm | 16.5 % | 1.32 | 15.6 %, FOM 1.30 |
+# | IPA pitch 540 nm | 18.1 % | 1.43 (optimum) | 17.4 %, FOM 1.45 |
 #
 # **Section 6 previews everything — model, materials, structure, source, monitors and boundaries — before any simulation is run.**
 #
@@ -73,7 +73,6 @@
 # ## 1. Setup & imports
 
 # %%
-from time import time
 
 import numpy as np
 import matplotlib.pyplot as plt
@@ -93,8 +92,8 @@ configure(description=NAME, folder=NAME)  # every solve goes in one folder
 # %%
 # DEFAULT: the paper's three text-stated anchor points at 850 nm — 4 solves; the
 # console prints each result next to the paper value
-# (expected: flat 12.1% [analytic 12.07%], 400 nm 15.8% FOM 1.31 [paper 1.32],
-# 540 nm 17.9% FOM 1.48 [paper 1.43]).
+# (expected: flat 12.0% [analytic 12.07%], 400 nm 15.6% FOM 1.30 [paper 1.32],
+# 540 nm 17.4% FOM 1.45 [paper 1.43]).
 WAVELENGTHS = [0.850]
 PITCHES = [None, 0.400, 0.540]
 # EXTENSION — full reproduction of the paper's Fig. 2c FOM-vs-pitch curves
@@ -107,7 +106,7 @@ PITCHES = [None, 0.400, 0.540]
 # ### 2.2 Grid, SiO₂ index and flat-cell size
 # **Grid pitch.** The Modified Born Series (MBS) solver needs λ/4–λ/8 *in the medium*: at λ = 850 nm in Si (n ≈ 3.65) that is ~30 nm. Here the grid is 20 nm, with no mesh refinement to follow the staircased facets.
 #
-# The cells are 20×20×460 (0.18 Mvoxel without boundaries) for flat and 400 nm, and 54×54×460 (1.3 Mvoxel without boundaries) for 540 nm. Section 6.1 prints the exact sizes.
+# The cells are 20×20×460 (0.18 Mvoxel without boundaries) for flat and 400 nm, and 54×54×460 (1.3 Mvoxel without boundaries) for 540 nm. Section 6.1 prints each cell's size; its count including absorbers is a local estimate, slightly below the service estimate in the Size line.
 
 # %%
 pixel_size = 0.020    # μm. λ/8 in Si at λ=700 nm is ~23 nm, so 20 nm covers the whole
@@ -205,7 +204,7 @@ PAPER_OPT_PITCH = {0.700: 0.440, 0.850: 0.540, 1.000: 0.640}
 #
 # **Absorbing Si:** a complex refractive index n + ik with k > 0 (positive imaginary part = loss).
 #
-# `fresnel_flat_absorption()` is the analytic single-pass answer for the flat surface. The Si is semi-infinite, so there is no reflection from the bottom, and the simulated flat case should match it exactly.
+# `fresnel_flat_absorption()` is the analytic single-pass answer for the flat surface. The Si is semi-infinite, so there is no reflection from the bottom, and the simulated flat case should match it closely.
 
 # %%
 # Tabulated from M. A. Green, Sol. Energy Mater. Sol. Cells 92, 1305 (2008)
@@ -375,10 +374,13 @@ def run_reference(nxy, wavelength):
             name="e0_plane", center_x=0.0, center_y=0.0,
             center_z=zcenter(IZ_REF, 1),
             size_x=nxy * pixel_size, size_y=nxy * pixel_size, size_z=pixel_size)
-        u, _, _ = run(eps_ref, nxy, wavelength, monitors=[ref_plane])
-        return float((np.abs(u[0]) ** 2).sum(axis=0).mean())
-    u, _, _ = run(eps_ref, nxy, wavelength)
-    return float((np.abs(u) ** 2).sum(axis=0)[:, :, iz_e0[0]:iz_e0[1]].mean())
+        u, iters, res = run(eps_ref, nxy, wavelength, monitors=[ref_plane])
+        e0sq = float((np.abs(u[0]) ** 2).sum(axis=0).mean())
+    else:
+        u, iters, res = run(eps_ref, nxy, wavelength)
+        e0sq = float((np.abs(u) ** 2).sum(axis=0)[:, :, iz_e0[0]:iz_e0[1]].mean())
+    print(f"  {'reference':<13} uniform SiO2   ({nxy}x{nxy}x{nz} vox, {iters} iters, res {res:.1e})")
+    return e0sq
 
 
 # %% [markdown]
@@ -689,7 +691,7 @@ plt.show()
 #
 # One reference run per wavelength is enough: a uniform sheet source under periodic boundaries radiates a fixed amplitude per unit area, so |E₀|² does not depend on the transverse cell size and is never re-run per pitch.
 #
-# Expected (default): flat 12.1 % (analytic 12.07 %), 400 nm 15.8 % FOM 1.31, 540 nm 17.9 % FOM 1.48.
+# Expected (default): flat 12.0 % (analytic 12.07 %), 400 nm 15.6 % FOM 1.30, 540 nm 17.4 % FOM 1.45.
 
 # %%
 results = []       # dicts: wavelength, pitch, A, fom
@@ -712,7 +714,6 @@ for wavelength in WAVELENGTHS:
         permittivity, nxy, iy_slice = build_cell(pitch, wavelength)
 
         label = "flat" if pitch is None else f"pitch {pitch*1e3:.0f} nm"
-        start = time()
         esq_si, mag_slice, iters, res = run_structure(permittivity, nxy, iy_slice, wavelength)
 
         # Absorbed fraction: A = k0 * sum(Im(eps)|E|^2) * dV / (n_SiO2 |E0|^2 A_cell),
@@ -733,7 +734,7 @@ for wavelength in WAVELENGTHS:
         anchor = PAPER_A_850.get(pitch) if abs(wavelength - 0.850) < 1e-6 else None
         anchor_txt = f"  paper {anchor*100:.1f}%" if anchor else ""
         print(f"  {label:<13} A = {A*100:5.2f}%  FOM = {fom:4.2f}{anchor_txt}   "
-              f"({nxy}x{nxy}x{nz} vox, {iters} iters, res {res:.1e}, {time()-start:.1f} s)")
+              f"({nxy}x{nxy}x{nz} vox, {iters} iters, res {res:.1e})")
 
     print(f"  analytic Fresnel check (flat): A = {fresnel_flat_absorption(wavelength)*100:.2f}% "
           f"vs simulated {a_flat*100:.2f}%")
@@ -761,7 +762,7 @@ for ax, pitch in zip(axes[:2], show_pitches):
     extent = [0, tiles * cell, z_slice1, z_slice0]   # depth increases downward
     ax.imshow(mag.T, cmap="inferno", extent=extent, vmin=0, vmax=vmax, aspect="auto")
     ax.axhline(z_si0, color="cyan", lw=0.8, ls="--", alpha=0.8)
-    ax.axhline(z_si0 + si_depth_integr, color="lime", lw=0.8, ls=":", alpha=0.8)
+    ax.axhline(z_si0 + si_depth_integr, color="lime", lw=1.5, ls="--")
     ax.set_ylim(z_slice1 - 0.2, z_slice0)            # crop source run-up clutter
     ax.set_xlabel(r"$x~(\mu m)$")
     ax.set_ylabel(r"$z~(\mu m)$ — depth")
@@ -787,7 +788,7 @@ fig.savefig(f"{OUTPUT_DIR}/mx_ipa_fields.png", dpi=300, bbox_inches="tight")
 
 # %% [markdown]
 # ### Figure 2 — absorption & FOM vs pitch (compare with paper Fig. 2c)
-# One curve per wavelength. The FOM optimum tracks pitch ≈ λ/n_SiO₂ (Wood's anomaly), shown by the dashed verticals as in the paper's figure below. Black squares are the paper's text-stated values at 850 nm. Triangles mark the paper's optimum pitch per wavelength: 440, 540 and 640 nm at 700, 850 and 1000 nm.
+# One curve per wavelength. The FOM optimum tracks pitch ≈ λ/n_SiO₂ (Wood's anomaly), shown by the dashed verticals as in the paper's figure below. Black squares are the paper's text-stated values at 850 nm; on the FOM plot they are the paper's A values divided by its flat 12.5 %, which puts the 540 nm square at 1.45 rather than the paper's stated FOM 1.43. Triangles mark the paper's optimum pitch per wavelength: 440, 540 and 640 nm at 700, 850 and 1000 nm.
 
 # %%
 fig2, (axA, axF) = plt.subplots(1, 2, figsize=(12.5, 5))

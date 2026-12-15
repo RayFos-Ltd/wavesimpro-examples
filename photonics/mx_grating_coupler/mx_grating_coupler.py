@@ -45,33 +45,28 @@
 # The source is a specification -- where, which polarization, which order, how long a
 # drive -- and the run reports the mode it solved.
 #
-# The device can be described to the solver in three ways, chosen by ``GEOMETRY``: as a
-# voxel array painted at the simulation pitch, where every edge lands on a voxel
-# boundary; as that array plus a second one over the grating zone painted twice as fine
-# along x and z, which the service averages into the simulation voxels so that an edge
-# between two voxels is a mixed voxel; or as box primitives the service voxelises itself
-# with sub-pixel averaging. The 130 nm etch is 6.5 voxels deep and the tooth edges fall
-# mid-voxel, so the three differ exactly where it matters for the beam angle. A final
-# cell compares the paths that have run.
+# The device is a set of box primitives. The tooth edges and the etch floor fall mid-voxel,
+# so the service sub-pixel averages the boxes into the voxels they cut. ``GEOMETRY = "array"``
+# gives the device as a plain voxel array at the simulation pitch instead, which staircases
+# the teeth and moves the beam from +18.1 to +19.6 deg.
 #
-# Size: 334.4 Mvoxel including boundaries, 17.44 GB of memory (service estimate).
+# Size: one solve, 334.4 Mvoxel including boundaries, 17.44 GB of memory (service estimate).
 
 
 # %%
 import json
 
+import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.colors import LogNorm
 
-from wavesimpro import Box, Medium, Setup, VoxelArray, create_mode_source, create_monitor, submit
+from wavesimpro import Box, Medium, Setup, create_mode_source, create_monitor, submit
 from wsutils import output_dir
 
-NAME = "mx_grating_coupler"   # run name on the service and output folder
+NAME = "mx_grating_coupler"   # folder on the service and output folder
 OUTPUT_DIR = output_dir(NAME)   # <repo root>/output/<NAME>
 
-# How the device reaches the solver: "array" (voxels at the simulation pitch),
-# "array_fine" (the same, plus the grating zone at half the pitch along x and z, averaged
-# by the service) or "primitives" (boxes, sub-pixel averaged by the service).
-GEOMETRY = "primitives"
+GEOMETRY = "primitives"   # sub-pixel averaged boxes; "array": voxels at the simulation pitch
 
 # %% [markdown]
 # ### Parameters (edit these to rescale)
@@ -156,24 +151,6 @@ teeth += [(grating_start + k * period, grating_start + k * period + duty * perio
 teeth += [(grating_start + n_teeth * period, sim_x)]
 
 
-def paint_array(pitch, region=((0.0, 0.0, 0.0), None)):
-    """Permittivity on a grid of spacing ``pitch`` = (dx, dy, dz) over ``region`` =
-    (origin, size) in μm (the whole domain by default): BOX below, the etched silicon slab,
-    the teeth on top of it, air everywhere else. Edges land on the nearest grid line."""
-    origin, size = region
-    size = size or (sim_x, sim_y, sim_z)
-    shape = tuple(int(round(s / d)) for s, d in zip(size, pitch))
-    at = lambda value, axis: min(max(int(round((value - origin[axis]) / pitch[axis])), 0), shape[axis])
-    n = np.full(shape, n_air, dtype=np.complex64)
-    kb, kt, ke = at(z_core_bot, 2), at(z_core_top, 2), at(z_core_top - etch_depth, 2)
-    j0, j1 = at(yc - W_wg / 2, 1), at(yc + W_wg / 2, 1)
-    n[:, :, :kb] = n_box                     # BOX slab (all x, y)
-    n[:, j0:j1, kb:ke] = n_si                # etched slab, full length
-    for xa, xb in teeth:
-        n[at(xa, 0):at(xb, 0), j0:j1, ke:kt] = n_si
-    return n ** 2
-
-
 air, sio2, silicon = Medium("Air", n_air), Medium("SiO2", n_box), Medium("Si", n_si)
 
 
@@ -185,37 +162,36 @@ def box(name, medium, x_span, y_span, z_span):
     return Box(n=medium, name=name, center=centre, size=size, subpixel=True)
 
 
+def paint_array():
+    """Permittivity voxel by voxel at the simulation pitch; every edge snaps to the nearest
+    voxel boundary."""
+    at = lambda value: int(round(value / pixel_size))
+    n = np.full((nx, ny, nz), n_air, dtype=np.complex64)
+    kb, ke = at(z_core_bot), at(z_core_top - etch_depth)
+    n[:, :, :kb] = n_box                         # BOX slab (all x, y)
+    n[:, jy0:jy1, kb:ke] = n_si                  # etched slab, full length
+    for xa, xb in teeth:
+        n[at(xa):min(at(xb), nx), jy0:jy1, ke:kz_core_top] = n_si
+    return n ** 2
+
+
 setup = Setup(wavelength, pixel_size, (nx, ny, nz), boundary_widths=boundary_widths,
-              background=air, name=f"{NAME} ({GEOMETRY})")
-if GEOMETRY in ("array", "array_fine"):
-    # At the simulation pitch the array is copied voxel for voxel.
-    permittivity = paint_array((pixel_size, pixel_size, pixel_size))
-    setup.set_permittivity(permittivity)
-if GEOMETRY == "array_fine":
-    # The grating zone again at half the pitch along x and z, placed over the array
-    # above. Its edges sit on simulation voxel boundaries; the service averages each
-    # 2 x 1 x 2 block of its cells into one simulation voxel. Its position is the block's
-    # centre in domain-centred coordinates.
-    fine_pitch = (pixel_size / 2, pixel_size, pixel_size / 2)
-    fine_origin = (grating_start - 0.5, yc - W_wg / 2 - 0.3, z_core_bot)
-    fine_size = (n_teeth * period + 1.0, W_wg + 0.6, 0.3)
-    permittivity_fine = paint_array(fine_pitch, (fine_origin, fine_size))
-    centre = [o + s / 2 - d / 2 for o, s, d in zip(fine_origin, fine_size, (sim_x, sim_y, sim_z))]
-    setup.add(VoxelArray(array=permittivity_fine, name="grating_zone", n=air, pixel_size=fine_pitch,
-                         center=centre, subpixel=True))
-elif GEOMETRY == "primitives":
+              background=air, name=NAME, folder=NAME)
+if GEOMETRY == "primitives":
     primitives = [box("box_oxide", sio2, (0, sim_x), (0, sim_y), (0, z_core_bot)),
                   box("si_slab", silicon, (0, sim_x), (yc - W_wg / 2, yc + W_wg / 2),
                       (z_core_bot, z_core_top - etch_depth))]
     primitives += [box(f"tooth_{k}", silicon, span, (yc - W_wg / 2, yc + W_wg / 2),
                        (z_core_top - etch_depth, z_core_top)) for k, span in enumerate(teeth)]
     setup.add(*primitives)
-elif GEOMETRY != "array":
-    raise ValueError(f"GEOMETRY must be 'array', 'array_fine' or 'primitives', got {GEOMETRY!r}")
-mvox = nx * ny * nz / 1e6
-print(f"Interior grid: {nx} x {ny} x {nz} = {mvox:.1f} Mvoxel  (px={pixel_size} um); geometry as {GEOMETRY}"
-      + (f", array {permittivity.shape}" if GEOMETRY != "primitives" else f", {len(primitives)} boxes")
-      + (f" + fine block {permittivity_fine.shape}" if GEOMETRY == "array_fine" else ""))
+    described = f"{len(primitives)} boxes"
+elif GEOMETRY == "array":
+    setup.set_permittivity(paint_array())
+    described = "voxel array"
+else:
+    raise ValueError(f"GEOMETRY must be 'primitives' or 'array', got {GEOMETRY!r}")
+print(f"Interior grid: {nx} x {ny} x {nz} = {nx * ny * nz / 1e6:.1f} Mvoxel  (px={pixel_size} um); "
+      f"device as {described}")
 
 # %% [markdown]
 # ### Source: the engine solves and launches the waveguide mode
@@ -256,33 +232,24 @@ monitor = create_monitor(
 # A setup is one document: the domain and grid, air as background, the device, the source
 # and the monitor. ``submit`` checks it, uploads any array, saves it on a new project and
 # starts the run.
+print(f"Monitor: y = {y_world:+.4f} um, {nx * pixel_size:.2f} x {nz * pixel_size:.2f} um, 3 voxels thick")
 setup.add(source, monitor)
-print(f"  monitor: y = {y_world:+.4f} um, {nx * pixel_size:.2f} x {nz * pixel_size:.2f} um, 3 voxels thick")
+run = submit(setup)
+run.wait()
 
-run = submit(setup).wait()
-elapsed = run.elapsed
-print(f"Time {elapsed:.1f} s; Iterations {run.iterations}; Residual {run.residual_norm}")
-
-# The monitor's field and the record of the mode the engine solved, kept per geometry
-# path so the paths can be compared.
-u =run.get_monitors()[0]
-np.save(f"{OUTPUT_DIR}/cutplane_{GEOMETRY}.npy", u)
+u = run.get_monitors()[0]
+np.save(f"{OUTPUT_DIR}/cutplane.npy", u)
 launched = run.mode_sources()[0]
-with open(f"{OUTPUT_DIR}/modeSources_{GEOMETRY}.json", "w") as f:
+with open(f"{OUTPUT_DIR}/modeSources.json", "w") as f:
     json.dump(launched, f, indent=1)
-neff = launched["neff"]["re"]
+neff_launched = launched["neff"]["re"]
 share = launched["eShare"]
-print(f"Launched mode: neff = {neff:.4f}; E energy {share['y']:.1%} across, "
-      f"{share['z']:.1%} vertical, {share['x']:.1%} longitudinal")
+print(f"{run.iterations} iterations, residual {run.residual_norm:.1e}; launched mode neff = {neff_launched:.4f}, "
+      f"E energy {share['y']:.1%} across, {share['z']:.1%} vertical, {share['x']:.1%} longitudinal")
 
-# Visualization cut-plane: vertical x-z slice through the guide centre (the mid y index).
-ey = u[1]
-field_side = ey[:, ey.shape[1] // 2, :]
-
-import matplotlib.pyplot as plt
-from matplotlib.colors import LogNorm
-
-intensity = np.abs(field_side) ** 2
+# The plotted plane: x-z through the guide centre, the monitor's middle voxel (y_mid).
+ey = u[1][:, u.shape[2] // 2, :]
+intensity = np.abs(ey) ** 2
 intensity /= intensity.max()
 extent = [0, sim_x, 0, sim_z]
 
@@ -317,17 +284,17 @@ def draw_beam(ax, heights, peaks, fit):
     ax.plot(fit[1] + fit[0] * zz, z_core_top + zz, color="white", lw=0.8, alpha=0.8)
 
 
-measured_angle, beam_h, beam_x, beam_fit = beam_angle(intensity)
-n_eff_implied = np.sin(np.radians(measured_angle)) * n_air + wavelength / period
-print(f"Emitted beam: {measured_angle:+.1f} deg from normal against a "
-      f"{ANGLE_TARGET:.0f} deg target")
-print(f"  implies n_eff {n_eff_implied:.3f} for the periodic region")
-with open(f"{OUTPUT_DIR}/results_{GEOMETRY}.json", "w") as f:
-    json.dump(dict(geometry=GEOMETRY, angle_deg=measured_angle, n_eff_periodic=n_eff_implied,
-                   neff_launched=neff, e_share=share, iterations=run.iterations), f, indent=1)
+angle_deg, beam_h, beam_x, beam_fit = beam_angle(intensity)
+n_eff_periodic = np.sin(np.radians(angle_deg)) * n_air + wavelength / period
+print(f"Beam at {angle_deg:+.2f} deg from normal against a {ANGLE_TARGET:.0f} deg target; "
+      f"implies n_eff {n_eff_periodic:.4f} for the periodic region")
+with open(f"{OUTPUT_DIR}/results.json", "w") as f:
+    json.dump(dict(geometry=GEOMETRY, angle_deg=angle_deg, n_eff_periodic=n_eff_periodic,
+                   neff_launched=neff_launched, iterations=run.iterations), f, indent=1)
 
 plt.figure(figsize=(11, 5))
-plt.imshow(intensity.T, cmap="inferno", origin="lower", extent=extent, norm=LogNorm(vmin=1e-4, vmax=1.0), aspect="equal")
+plt.imshow(intensity.T, cmap="inferno", origin="lower", extent=extent, norm=LogNorm(vmin=1e-4, vmax=1.0),
+           aspect="equal")
 cbar = plt.colorbar(fraction=0.025, pad=0.02)
 cbar.ax.set_title(r"$|E_y|^2$")
 for z_line in (z_core_bot, z_core_top):
@@ -335,55 +302,11 @@ for z_line in (z_core_bot, z_core_top):
 draw_beam(plt.gca(), beam_h, beam_x, beam_fit)
 plt.xlabel(r"$x~(\mu m)$ -- propagation")
 plt.ylabel(r"$z~(\mu m)$ -- BOX (bottom) / Si / air (top)")
-plt.title(f"3D grating coupler: guided mode diffracted to a free-space beam "
-          f"({measured_angle:+.1f} deg measured, geometry as {GEOMETRY}, guide-center x-z)")
+plt.title(f"3D grating coupler: guided mode diffracted to a free-space beam at {angle_deg:+.1f} deg\n"
+          f"(x-z plane through the guide centre)")
 plt.tight_layout()
 
-plt.savefig(f"{OUTPUT_DIR}/mx_grating_coupler_{GEOMETRY}.png", dpi=300, bbox_inches="tight")
-plt.savefig(f"{OUTPUT_DIR}/mx_grating_coupler_{GEOMETRY}.pdf", bbox_inches="tight")
+plt.savefig(f"{OUTPUT_DIR}/mx_grating_coupler.png", dpi=300, bbox_inches="tight")
+plt.savefig(f"{OUTPUT_DIR}/mx_grating_coupler.pdf", bbox_inches="tight")
 plt.show()
 plt.close("all")
-
-# %% [markdown]
-# ### The geometry paths that have run, side by side
-
-# %%
-# Every path that has left its results in OUTPUT_DIR is compared here: the beam angle, the
-# periodic-region index it implies, the launched mode, the iteration count, and the field on
-# the plotted plane against the box-primitive path when that one is present.
-paths = {}
-for tag in ("array", "array_fine", "primitives"):
-    try:
-        with open(f"{OUTPUT_DIR}/results_{tag}.json") as f:
-            paths[tag] = json.load(f)
-        v = np.load(f"{OUTPUT_DIR}/cutplane_{tag}.npy")
-        paths[tag]["ey"] = v[1][:, v.shape[2] // 2, :]
-    except FileNotFoundError:
-        pass
-
-if len(paths) > 1:
-    ref_tag = "primitives" if "primitives" in paths else list(paths)[-1]
-    e_ref = paths[ref_tag]["ey"]
-    print(f"{'geometry':<12s} {'angle (deg)':>12s} {'n_eff periodic':>15s} {'n_eff launched':>15s} "
-          f"{'iterations':>11s} {'corr. vs ' + ref_tag:>20s} {'rel. rms diff':>14s}")
-    for tag, r in paths.items():
-        e = r["ey"]
-        s = np.vdot(e_ref, e) / np.vdot(e_ref, e_ref)            # one amplitude and phase factor
-        corr = abs(np.vdot(e, e_ref * s)) / np.sqrt(np.vdot(e, e).real * np.vdot(e_ref * s, e_ref * s).real)
-        rms = np.sqrt(np.mean(np.abs(e - e_ref * s) ** 2) / np.mean(np.abs(e) ** 2))
-        print(f"{tag:<12s} {r['angle_deg']:>+12.2f} {r['n_eff_periodic']:>15.4f} {r['neff_launched']:>15.4f} "
-              f"{str(r['iterations']):>11s} {corr:>20.6f} {rms:>14.3e}")
-
-    fig, axes = plt.subplots(len(paths), 1, figsize=(11, 3.2 * len(paths)), sharex=True)
-    for ax, (tag, r) in zip(np.atleast_1d(axes), paths.items()):
-        d = np.abs(r["ey"]) ** 2
-        ax.imshow((d / d.max()).T, cmap="inferno", origin="lower", extent=extent,
-                  norm=LogNorm(vmin=1e-4, vmax=1.0), aspect="equal")
-        draw_beam(ax, *beam_angle(d / d.max())[1:])
-        ax.set_title(f"{tag}: {r['angle_deg']:+.2f} deg")
-        ax.set_ylabel(r"$z~(\mu m)$")
-    np.atleast_1d(axes)[-1].set_xlabel(r"$x~(\mu m)$")
-    fig.tight_layout()
-    fig.savefig(f"{OUTPUT_DIR}/mx_grating_coupler_geometry_paths.png", dpi=200, bbox_inches="tight")
-    plt.show()
-    plt.close("all")

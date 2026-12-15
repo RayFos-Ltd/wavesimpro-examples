@@ -20,7 +20,8 @@
 # reflected light alone.
 #
 # The example shows, for each polarization:
-# * the total field above the flat and the rough surface, in the plane of incidence;
+# * the total field above the flat and the rough surface, in the plane of incidence (TE
+#   only);
 # * the angular spectrum of the reflected light: a single specular spot for the flat
 #   mirror, a specular remnant plus a diffuse halo for the rough one;
 # * the flat reflectance against Fresnel, and the share of the rough mirror's reflection
@@ -32,7 +33,6 @@
 # Size: 6 solves, the largest 55.19 Mvoxel including boundaries, 2.88 GB of memory (service estimate).
 
 # %%
-from time import time
 
 import numpy as np
 import matplotlib.pyplot as plt
@@ -94,8 +94,8 @@ print(f"Incidence {theta_deg:.0f} deg: Fresnel R TE {fresnel['TE']:.4f}, TM {fre
 # ### Surface and samples
 # White noise smoothed with a Gaussian kernel gives a height map with correlation
 # exp(−r²/ℓ²); it is then scaled to the requested rms. The mirror fills every voxel whose
-# centre lies below the local surface, so the flat mirror is the same build with a zero
-# height map.
+# centre lies below the local surface, a voxel staircase with no sub-pixel averaging, so
+# the flat mirror is the same build with a zero height map.
 
 # %%
 rng = np.random.default_rng(seed)
@@ -187,11 +187,10 @@ monitors = [layer_monitor("plane", "z", iz_meas), layer_monitor("side", "y", iy_
 
 
 def solve(eps, source):
-    start = time()
     (plane, side), iterations, residual = simulate(
         permittivity=eps, sources=[source], wavelength=wavelength, pixel_size=pixel_size,
         boundary_width=boundary_width, periodic=(False, False, False), monitors=monitors)
-    print(f"  {time() - start:.1f} s, {iterations} iterations, residual {residual:.1e}")
+    print(f"  {iterations} iterations, residual {residual:.1e}")
     return {"plane": plane.reshape(3, nx, ny), "side": np.sqrt(np.sum(np.abs(side.reshape(3, nx, nz)) ** 2, axis=0))}
 
 
@@ -275,7 +274,9 @@ fig.savefig(f"{OUTPUT_DIR}/rough_mirror_angular.png", dpi=200)
 # Reflectance is the reflected flux through the read plane over the incident flux, both
 # from the angular spectra. The specular share of the rough mirror's reflection is the
 # part of its flux falling inside the flat mirror's specular spot, taken as the region
-# where the flat spectrum exceeds 1 % of its peak.
+# where the flat spectrum exceeds 1 % of its peak; the share depends on that threshold.
+# Fresnel and exp(−g) are for an infinite surface under an infinite plane wave, while the
+# solved patch is finite and the source sheet tapered.
 
 # %%
 print(f"\n{'':4s} {'R flat':>8s} {'Fresnel':>8s} {'R rough':>8s} {'specular':>9s} {'exp(-g)':>8s}")

@@ -36,7 +36,8 @@
 #
 # This is a SINGLE simulation at one wavelength (no sweep). The operating wavelength
 # is chosen mid-gap (a/λ ≈ 0.34), where the defect waveguide supports a guided mode;
-# `operating_wavelength` sets where in the gap the light sits.
+# `operating_wavelength` sets where in the gap the light sits. The example maps the
+# field; it does not measure the bend's transmission.
 #
 # Size: 1.000 Mvoxel including boundaries, 0.052 GB of memory (service estimate).
 #
@@ -46,7 +47,6 @@
 
 # %%
 import numpy as np
-from time import time
 
 from wsutils.create_source import gaussian_beam
 from wavesimpro import configure, simulate
@@ -74,7 +74,7 @@ rod_origin = 0.4  # x, y of the first rod (μm)
 wg_row = 6  # the guided row (horizontal arm)
 corner_i = 14  # column index of the 90° corner / vertical arm
 
-# Domain: X = propagation in / Y = turn down; Z = (thin, periodic -> 2D)
+# Domain: X = propagation in / Y = after the turn; Z = (thin, periodic -> 2D)
 sim_size = np.array([10.0, 10.0])  # (x, y) simulation size in micrometer (μm)
 n_size = (sim_size / pixel_size).astype(int)
 nx, ny = int(n_size[0]), int(n_size[1])
@@ -110,9 +110,10 @@ def build_bent_waveguide():
 
 permittivity = build_bent_waveguide()
 
-# Narrow z-polarized source INSIDE the horizontal channel near its left opening,
-# spanning ~one lattice period across the channel so it couples to the guided
-# mode (TM: E along the rods).
+# Narrow z-polarized source INSIDE the horizontal channel at x = 1.0 μm, near its open
+# left end, spanning ~one lattice period across the channel so it couples to the guided
+# mode (TM: E along the rods). It radiates both ways: part of the light runs back out
+# of the left end into the absorbing boundary.
 source_values, source_position = gaussian_beam(
     shape=0.5,  # source width across the channel, in micrometer (μm)
     origin="center",
@@ -127,7 +128,6 @@ source_values, source_position = gaussian_beam(
 
 # %%
 print("Running simulation...")
-start = time()
 u, iterations, residual_norm = simulate(
     permittivity=permittivity,
     sources=[(source_values, source_position)],
@@ -136,7 +136,7 @@ u, iterations, residual_norm = simulate(
     boundary_width=5.0,  # Absorbing boundary width, μm (≈4 λ)
     periodic=(False, False, True),  # periodic in z -> infinite rods (2D)
 )
-print(f"Time {time() - start:.1f} s; Iterations {iterations}")
+print(f"Iterations {iterations}")
 
 # E_z field as a 2D (nx, ny) slice
 ez = u[2]
@@ -144,7 +144,8 @@ if ez.ndim == 3:
     ez = ez[:, :, ez.shape[2] // 2]
 
 # Light guided in along the horizontal arm, turning the 90° corner, and exiting
-# down the vertical arm -- bright in the channel, dark in the bulk crystal (the
-# bandgap forbids it from leaking sideways).
+# up the vertical arm (+y) -- bright in the channel, dark in the bulk crystal (the
+# bandgap forbids it from leaking sideways). The map puts (0, 0) at the domain
+# centre: the horizontal arm is at y = -2.2 μm, the vertical arm at x = 1.0 μm.
 # save=True also writes <NAME>.png and .pdf to OUTPUT_DIR.
 plot_computed(ez, pixel_size, log=True, save=True, filename=f"{OUTPUT_DIR}/{NAME}")

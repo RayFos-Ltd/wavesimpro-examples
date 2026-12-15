@@ -38,7 +38,8 @@
 #
 # Results: the pillar library, the lens layout, the field through and behind the pillars,
 # the focal cone, the focal spot against the diffraction limit, the measured focal length
-# and the focusing efficiency.
+# and the focusing efficiency. The output folder also holds the GDS files of the library
+# cells and the lens, and the monitored fields in `metalens_large_fields.npz`.
 #
 # Size: 24 solves, the largest 216.1 Mvoxel including boundaries, 11.27 GB of memory (service estimate).
 
@@ -172,7 +173,8 @@ def sheet(n, tapered):
 # amplitude are relative to the empty cell, so the first entry means "no pillar". Pillars
 # that transmit less than 60% sit on a resonance and are left out of the lens; the
 # remaining phases must cover the circle with no gap wider than 0.2 of a cycle, or the
-# run stops here rather than solve a lens that cannot focus.
+# run stops here rather than solve a lens that cannot focus. The cell submits all the
+# library solves at once, one per diameter (23).
 
 # %%
 def library_setup(diameter):
@@ -408,5 +410,7 @@ ax_b.set_title(f"FWHM {fwhm * 1e3:.0f} nm, diffraction limit {dl_fwhm * 1e3:.0f}
                f"focusing efficiency {efficiency:.2f}")
 ax_b.grid(True, alpha=0.3)
 fig.savefig(f"{OUTPUT_DIR}/metalens_large_spot.png", dpi=200)
-print(f"Saved output/{NAME}/metalens_large_setup.png, _library.png, _field.png, _spot.png")
+print(f"Saved metalens_large_setup.png, metalens_large_library.png, metalens_large_field.png, "
+      f"metalens_large_spot.png, metalens_large_fields.npz, metalens_large_pillars.gds and "
+      f"{sum(d > 0 for d in diameters)} metalens_large_cell_<d>nm.gds to output/{NAME}/")
 plt.show()

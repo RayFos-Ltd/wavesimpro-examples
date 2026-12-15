@@ -21,10 +21,10 @@
 # ray model cannot describe:
 #
 #   1. **Non-diffracting core** — the Bessel core stays tight while a Gaussian of the
-#      same initial width (solved alongside) fans out by several-fold.
+#      same initial width (solved alongside) fans out as it diffracts.
 #   2. **Self-healing** — an opaque obstacle placed on the axis casts a shadow that
-#      the surrounding rings refill downstream, so the core reconstructs itself a
-#      short distance past the block.
+#      the surrounding rings refill downstream, so a core re-forms past the block,
+#      weaker than the unobstructed one.
 #   3. **Optical vortex** — adding an azimuthal phase ramp exp(iℓθ) turns the core
 #      into a higher-order (vortex) Bessel beam: a doughnut intensity with a dark
 #      centre and a helical wavefront carrying orbital angular momentum.
@@ -61,6 +61,8 @@
 # the front boundary and propagates in +x. For the self-healing run an opaque
 # absorbing disk sits on the axis partway down. Open (absorbing) boundaries on all
 # six faces; the aperture is edge-tapered so it does not diffract off the walls.
+# Each solve returns the full 3-D field (no monitors); the four are held in memory
+# together.
 #
 # Everything that sets the scene is a top-level variable so the example re-scales.
 #
@@ -85,7 +87,6 @@
 
 
 # %%
-from time import time
 
 import numpy as np
 import matplotlib.pyplot as plt
@@ -121,8 +122,7 @@ x_src = 2.0                # source plane X, μm (just past the absorbing bounda
 # On-axis obstacle for the self-healing run (opaque absorbing disk).
 x_obs = 30.0               # front face of the obstacle, μm. Placed just after the core has
 #                            formed (~first 20 μm) and while it is still near peak, so the
-#                            reconstructed core downstream lands well inside the strong part of
-#                            the non-diffracting zone — the intensity recovery is then visible.
+#                            core re-forms inside the non-diffracting zone, where it is visible.
 t_obs = 3.0                # obstacle thickness along X, μm
 r_obs = 4.0                # obstacle radius, μm (> the Bessel core, so it fully blocks it)
 n_obs = 1.0 + 0.3j         # index-matched absorber: opaque over t_obs (intensity transmission
@@ -217,7 +217,6 @@ def obstacle_permittivity():
 def solve(permittivity, source):
     """Run one CW scalar Helmholtz solve and return the host-NumPy complex field."""
     values, position = source
-    start = time()
     u, iterations, residual_norm = simulate(
         permittivity=permittivity,
         sources=[(values, position)],
@@ -226,7 +225,7 @@ def solve(permittivity, source):
         boundary_width=5.0,            # absorbing boundary width, μm (5 λ), open on all six faces
         periodic=(False, False, False),
     )
-    print(f"  Time {time() - start:.1f} s; Iterations {iterations}; Residual {residual_norm:.2e}")
+    print(f"  Iterations {iterations}; Residual {residual_norm:.2e}")
     return np.asarray(u)
 
 # %% [markdown]
@@ -301,9 +300,9 @@ ax.imshow(h_xy.T, cmap="inferno", extent=extent_xy,
           norm=colors.LogNorm(vmin=hvmax * 1e-2, vmax=hvmax), aspect="auto")
 ax.add_patch(plt.Rectangle((x_obs, cy - r_obs), t_obs, 2 * r_obs,
                            fill=False, edgecolor="cyan", lw=1.2))
-ax.axvline(x_obs + t_obs + z_heal, color="lime", lw=0.8, ls=":", alpha=0.8)
-ax.set_title("Self-healing: an opaque on-axis obstacle (cyan) casts a shadow that the\n"
-             f"surrounding rings refill — the core reconstructs by z_heal ≈ {z_heal:.0f} μm (green)")
+ax.axvline(x_obs + t_obs + z_heal, color="lime", lw=1.5, ls="--")
+ax.set_title("Self-healing: an opaque on-axis obstacle (cyan) shadows the core; the surrounding\n"
+             f"rings send light back toward the axis (green: estimate z_heal ≈ {z_heal:.0f} μm)")
 ax.set_xlabel(r"$x~(\mu m)$ — propagation")
 ax.set_ylabel(r"$y~(\mu m)$")
 fig2.tight_layout()
@@ -315,7 +314,7 @@ fig2.savefig(f"{OUTPUT_DIR}/bessel_selfhealing.png", dpi=300, bbox_inches="tight
 # %%
 x_planes = [20.0, x_obs + t_obs + 2.0, x_obs + t_obs + z_heal, 100.0]
 labels = ["intact core + rings", "shadow behind obstacle",
-          "reconstructed core", "near zone end"]
+          "at the z_heal estimate", "near zone end"]
 fig3, axes = plt.subplots(1, 4, figsize=(16, 4.4), constrained_layout=True)
 for ax, xp, lab in zip(axes, x_planes, labels):
     ix = int(xp / pixel_size)
@@ -325,12 +324,14 @@ for ax, xp, lab in zip(axes, x_planes, labels):
     ax.set_title(f"{lab}\nx = {xp:.0f} μm", fontsize=10)
     ax.set_xlabel(r"$y~(\mu m)$")
     ax.set_ylabel(r"$z~(\mu m)$")
-fig3.suptitle("Transverse |field| through the self-healing run: the shadowed core refills downstream",
+fig3.suptitle("Transverse |field| through the self-healing run, before and behind the obstacle",
               fontsize=12)
 fig3.savefig(f"{OUTPUT_DIR}/bessel_transverse.png", dpi=300, bbox_inches="tight")
 
 # %% [markdown]
 # ### Figure 4: on-axis intensity vs propagation distance
+# The green "core recovered" line is drawn only if the on-axis intensity behind the
+# obstacle climbs back to half its pre-obstacle level inside the corridor.
 
 # %%
 I_bessel = amp_bessel[:, iy_c, iz_c] ** 2
@@ -356,8 +357,8 @@ if np.isfinite(x_heal_meas):
                label=f"core recovered (x ≈ {x_heal_meas:.0f} μm)")
 ax.set_xlabel(r"$x~(\mu m)$ — propagation")
 ax.set_ylabel("On-axis intensity (norm. to Bessel peak)")
-ax.set_title("On-axis intensity vs distance: the Bessel core holds (and re-forms past the\n"
-             "obstacle) while the matched Gaussian rolls off as it diffracts")
+ax.set_title("On-axis intensity vs distance: the Bessel core holds, the obstacle run shows how far\n"
+             "its core recovers, and the matched Gaussian rolls off as it diffracts")
 ax.set_ylim(0, 1.6)
 ax.grid(True, alpha=0.3)
 ax.legend(fontsize=9, loc="upper right")
@@ -406,8 +407,12 @@ fig5.savefig(f"{OUTPUT_DIR}/bessel_vortex.png", dpi=300, bbox_inches="tight")
 # ### Report
 
 # %%
-print(f"\nSelf-healing: core recovered to half the pre-obstacle level at x ≈ "
-      f"{x_heal_meas:.0f} μm (estimate {x_obs + t_obs + z_heal:.0f} μm)")
+if np.isfinite(x_heal_meas):
+    print(f"\nSelf-healing: core recovered to half the pre-obstacle level at x ≈ "
+          f"{x_heal_meas:.0f} μm (estimate {x_obs + t_obs + z_heal:.0f} μm)")
+else:
+    print(f"\nSelf-healing: the on-axis intensity behind the obstacle stays below half its "
+          f"pre-obstacle level up to x = {x_um[-1]:.0f} μm (estimate {x_obs + t_obs + z_heal:.0f} μm)")
 gauss_fall = I_gauss[int((x_src + z_max) / pixel_size)] / norm_I
 print(f"At x = z_max, on-axis intensity: Bessel ≈ {I_bessel[int((x_src + z_max) / pixel_size)] / norm_I:.2f}, "
       f"Gaussian ≈ {gauss_fall:.2f} (of the Bessel plateau)")

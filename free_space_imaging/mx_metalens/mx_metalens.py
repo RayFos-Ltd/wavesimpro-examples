@@ -28,7 +28,7 @@
 #     φ(r) = k₀ · (n − 1) · h(r),   wrapped so h ∈ [0, λ/(n−1)) spans a full 2π,
 #
 # set to the hyperbolic lens phase φ(r) = −k₀(√(r²+f²) − f) wrapped to [0, 2π). The
-# result is a set of concentric blazed Fresnel zones, sub-wavelength near the rim.
+# result is a set of concentric blazed Fresnel zones, narrowing to λ/NA ≈ 1.4 µm at the rim.
 # Because the material is solid and fully resolved (no effective-medium model, no
 # isolated-pillar resonances), the phase is physically imprinted and the lens
 # focuses to a diffraction-limited spot.
@@ -46,9 +46,9 @@
 #
 # Domain size
 # -----------
-# The solver returns the steady-state complex field of the whole 3-D lens directly. The
-# default below is a 10 µm aperture; scale ``aperture`` and ``focal_length`` up for a
-# larger lens.
+# The solver computes the steady-state complex field of the whole 3-D lens; by default
+# only the two monitor planes below are returned. The default is a 10 µm aperture; scale
+# ``aperture`` and ``focal_length`` up for a larger lens.
 #
 # Size: 346.8 Mvoxel including boundaries, 18.09 GB of memory (service estimate).
 #
@@ -74,13 +74,13 @@
 #     Airy spot) plus a 1-D cut with the measured FWHM vs the diffraction limit.
 #
 # Both figures are cross-sections, so by default the run uses two monitors (an axial
-# X–Y slab and a transverse Y–Z slab at the focus) and the cloud returns only those
-# planes; set ``USE_MONITOR = False`` to fetch the full volume instead (identical
-# figures). The substrate + blazed relief are NumPy.
+# X–Y slab, and a Y–Z slab spanning the depth of focus around the design focus) and the
+# cloud returns only those voxels; set ``USE_MONITOR = False`` to fetch the full volume
+# instead. Either way the Airy spot is the plane at the measured focus. The substrate +
+# blazed relief are NumPy.
 
 
 # %%
-from time import time
 
 import numpy as np
 import matplotlib.pyplot as plt
@@ -99,8 +99,8 @@ configure(description=NAME)
 # %%
 wavelength = 0.532  # Wavelength in micrometer (μm) — green light, in the air background
 
-pixel_size = 0.03  # Grid spacing in μm (~λ/17.7 in air; resolves the relief, ~13 voxels tall,
-#                    and the sub-λ zones near the rim). Use 0.04 for a coarser grid.
+pixel_size = 0.03  # Grid spacing in μm (~λ/17.7 in air; resolves the relief, ~13 voxels
+#                    tall). Use 0.04 for a coarser grid.
 
 # Materials.
 n_lens = 2.4       # TiO₂-like relief index at visible wavelengths (real, low-loss)
@@ -202,24 +202,27 @@ iy_c, iz_c = ny // 2, nz // 2  # optical axis (Y, Z centre) in voxels
 # ### Monitors (recommended): the two cross-sections the figures use
 
 # %%
-# Both figures are cross-sections, so two thin monitor slabs capture everything the
-# cloud needs to return — identical figures, a fraction of the data. Set
-# USE_MONITOR = False to fetch the full volume instead. A voxel index i on an
-# n-voxel axis sits at (i + 0.5 - n/2)*px in domain-centred world coordinates.
+# Both figures are cross-sections, so two monitor slabs return what they need, a
+# fraction of the data. Set USE_MONITOR = False to fetch the full volume instead. A
+# voxel index i on an n-voxel axis sits at (i + 0.5 - n/2)*px in domain-centred world
+# coordinates.
 #   * "axial": X–Y slab at z = cz (full x, y; thin z) -> focal cone + on-axis focus
-#   * "focal": Y–Z slab at the design focus (full y, z; thin x) -> Airy spot. The
-#     depth of focus (~lambda/(2 NA^2)) dwarfs any finite-aperture focal shift, so
-#     the focus lands inside this band and the argmax below picks its peak plane.
+#   * "focal": Y–Z slab (full y, z) over the design focus ± the depth of focus
+#     lambda/(2 NA^2) along x -> Airy spot at the measured focus
 USE_MONITOR = True
+dof = wavelength / (2 * NA ** 2)                   # depth of focus, μm
+h_focal = int(np.ceil(dof / pixel_size))           # "focal" slab half-width, voxels
+ix_focus_design = int(round(x_focus / pixel_size))
+ix_slab0 = ix_focus_design - h_focal               # first x plane of the "focal" slab
 if USE_MONITOR:
     z_world = (iz_c + 0.5 - nz / 2) * pixel_size
-    ix_focus_design = int(round(x_focus / pixel_size))
     x_world = (ix_focus_design + 0.5 - nx / 2) * pixel_size
     monitor_list = [
         create_monitor(name="axial", center_x=0.0, center_y=0.0, center_z=z_world,
                        size_x=nx * pixel_size, size_y=ny * pixel_size, size_z=3 * pixel_size),
+        # x edges at voxel centres: the slab holds planes ix_slab0 ... ix_focus_design + h_focal
         create_monitor(name="focal", center_x=x_world, center_y=0.0, center_z=0.0,
-                       size_x=10 * pixel_size, size_y=ny * pixel_size, size_z=nz * pixel_size),
+                       size_x=2 * h_focal * pixel_size, size_y=ny * pixel_size, size_z=nz * pixel_size),
     ]
 else:
     monitor_list = None
@@ -229,7 +232,6 @@ else:
 
 # %%
 print("\nRunning simulation...")
-start = time()
 u, iterations, residual_norm = simulate(
     permittivity=permittivity,
     sources=[(source_values, source_position)],
@@ -239,30 +241,29 @@ u, iterations, residual_norm = simulate(
     periodic=(False, False, False),
     monitors=monitor_list,
 )
-print(f"Time {time() - start:.1f} s; Iterations {iterations}; Residual {residual_norm:.2e}")
+print(f"Iterations {iterations}; Residual {residual_norm:.2e}")
 
 # %% [markdown]
 # ### Reduce to the cross-sections the figures need
 
 # %%
 # Either index the two monitor fields, or slice the equivalent planes from the full
-# volume. Both paths produce the same arrays: the axial amplitude plane `sl`, the
-# on-axis intensity vs x `axis_band`, and the transverse focal-plane intensity.
+# volume. Both paths produce the axial amplitude plane `sl`, the on-axis intensity vs x
+# `axis_band`, and the intensity `int_focal` of the Y–Z planes from x plane `ix_slab0` on.
 ix_air0 = int((x_relief1 + 0.5) / pixel_size)  # search only in the air focal region
 if USE_MONITOR:
     int_axial = (np.abs(u[0]) ** 2).sum(axis=0)   # (nx, ny, mz) from the "axial" slab
     jz = int_axial.shape[2] // 2                   # mid of the z-slab = optical axis
     sl = np.sqrt(int_axial[:, :, jz])              # (nx, ny) amplitude, == amp[:, :, iz_c]
     axis_band = int_axial[:, iy_c - 1:iy_c + 2, jz - 1:jz + 2].mean(axis=(1, 2))
-    int_focal = (np.abs(u[1]) ** 2).sum(axis=0)    # (mx, ny, nz) from the "focal" slab
-    jf = int(np.argmax(int_focal[:, iy_c, iz_c]))  # peak on-axis plane within the slab
-    focal_plane = int_focal[jf, :, :]              # (ny, nz)
+    int_focal = (np.abs(u[1]) ** 2).sum(axis=0)    # (2 h_focal + 1, ny, nz) from the "focal" slab
 else:
     u = np.asarray(u)  # vector field (3, nx, ny, nz), host NumPy
     intensity = (np.abs(u) ** 2).sum(axis=0)  # |E|² = |Ex|²+|Ey|²+|Ez|², (nx, ny, nz)
     amp = np.sqrt(intensity)
     sl = amp[:, :, iz_c]
     axis_band = intensity[:, iy_c - 1:iy_c + 2, iz_c - 1:iz_c + 2].mean(axis=(1, 2))
+    int_focal, ix_slab0 = intensity, 0
 
 # %% [markdown]
 # ### Locate the actual focus (on-axis intensity in the air region)
@@ -270,8 +271,8 @@ else:
 # %%
 ix_focus = ix_air0 + int(np.argmax(axis_band[ix_air0:]))
 x_focus_meas = ix_focus * pixel_size
-if not USE_MONITOR:
-    focal_plane = intensity[ix_focus, :, :]  # (ny, nz)
+assert 0 <= ix_focus - ix_slab0 < len(int_focal), "measured focus outside the focal slab"
+focal_plane = int_focal[ix_focus - ix_slab0]  # (ny, nz), the plane at the measured focus
 print(f"\nMeasured focus at x = {x_focus_meas:.2f} μm (design {x_focus:.2f} μm)")
 
 # %% [markdown]
@@ -299,7 +300,7 @@ fig.tight_layout()
 fig.savefig(f"{OUTPUT_DIR}/metalens_focal_cone.png", dpi=300, bbox_inches="tight")
 
 # %% [markdown]
-# ### Figure 2: transverse Airy spot at the focal plane + FWHM cut
+# ### Figure 2: transverse Airy spot at the measured focus + FWHM cut
 
 # %%
 y = np.arange(ny) * pixel_size
@@ -319,7 +320,7 @@ extent_t = [0, ny * pixel_size, nz * pixel_size, 0]
 fig2, (axa, axb) = plt.subplots(1, 2, figsize=(13, 5.2), constrained_layout=True)
 
 imf = axa.imshow(focal_plane.T, cmap="inferno", extent=extent_t, aspect="equal")
-axa.set_title(f"Focal-plane intensity (Airy spot)\nx = {x_focus_meas:.1f} μm")
+axa.set_title(f"Intensity at the measured focus (Airy spot)\nx = {x_focus_meas:.2f} μm")
 axa.set_xlabel(r"$y~(\mu m)$")
 axa.set_ylabel(r"$z~(\mu m)$")
 axa.set_xlim(cy - 3, cy + 3)

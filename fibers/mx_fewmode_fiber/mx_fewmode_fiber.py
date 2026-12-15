@@ -108,7 +108,9 @@ drive_length = 5.0  # μm of fiber driven
 
 # Absorbing boundary, 4 wavelengths on every face: the modes leave through z, and what a
 # joint radiates reaches the x and y faces at grazing incidence, where a thin ramp would
-# send it back into the cladding.
+# send it back into the cladding. Each solve prints a client warning that a linear ramp
+# this thin reflects a launched guided mode at the z ends; the on-axis intensity ripple
+# measured in run 1 bounds that reflection.
 boundary_widths = [4.0 * wavelength] * 3
 
 # Transverse planes (μm from the input face) returned in full for the profile checks.
@@ -205,9 +207,8 @@ def solve(tag, sources, permittivity_fine):
     OUTPUT_DIR under the tag."""
     setup = fiber_setup(tag, sources, permittivity_fine)
     run = submit(setup, sampling_warnings=False)   # 6 points per wavelength by design
-    print(f"Submitted {tag}: project {run.project_id}, version {run.version_id}")
     run.wait()
-    print(f"Time {run.elapsed:.1f} s; Iterations {run.iterations}; Residual {run.residual_norm}")
+    print(f"Iterations {run.iterations}; Residual {run.residual_norm}")
 
     # One field per monitor, in the order the monitors were added, and the record of the
     # modes solved.
@@ -398,7 +399,7 @@ swing_fit = _swing(z[keep], *_p)
 swing_residual = float(np.sqrt(np.mean((centroid[keep] - swing_fit) ** 2)))
 on_axis = intensity[np.argmin(np.abs(x)), keep]
 print(f"Beat length: {L_beat_predicted:.2f} um from the solved indices, "
-      f"{L_beat_measured:.2f} +/- {L_beat_err:.2f} um from the centroid "
+      f"{L_beat_measured:.2f} +/- {L_beat_err:.2g} um from the centroid "
       f"({100 * (L_beat_predicted - L_beat_measured) / L_beat_measured:+.2f}% prediction error)")
 print(f"  centroid swings +/- {abs(_p[2]):.3f} um about x = {_p[3]:+.3f} um, "
       f"fit residual {swing_residual:.3f} um rms; on-axis intensity ripple "
@@ -517,7 +518,7 @@ for offset in offsets:
         ax.plot(z, c, color="tab:cyan", lw=1.0, label="intensity centroid along x")
         ax.plot(z[window], m[window], color="black", lw=0.8, ls="--",
                 label="a LP01 + b LP11 from the fit")
-        ax.axvline(z_joint, color="tab:red", lw=0.6, alpha=0.7, label="joint")
+        ax.axvline(z_joint, color="tab:red", lw=1.5, label="joint")
         ax.set_ylabel(r"centroid $x~(\mu m)$")
         ax.set_ylim(-1.5 * a_x, 1.5 * a_x)
 
@@ -530,6 +531,9 @@ for offset in offsets:
 
 # %% [markdown]
 # ### What the joint does, offset by offset
+# The powers into LP01 and LP11 are shares of the launched power; what they leave short
+# of 1 was radiated or reflected at the joint. "Neither" is the share of the field past
+# the fit start that fits neither mode.
 
 # %%
 print(f"{'offset (um)':>12s} {'into LP01':>10s} {'into LP11':>10s} {'LP11 fraction':>14s} "

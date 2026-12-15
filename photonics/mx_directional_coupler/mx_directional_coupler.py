@@ -50,7 +50,9 @@
 
 
 # %%
+import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.colors import LogNorm
 from scipy.optimize import curve_fit
 
 from wavesimpro import Box, Medium, Setup, create_mode_source, create_monitor, submit
@@ -76,7 +78,7 @@ t_core = 0.22  # Si core thickness, vertical z (μm)
 w_wg = 0.45    # single-mode waveguide width, lateral y (μm)
 gap = 0.20     # edge-to-edge gap between the two guides (μm) -> strong coupling
 
-L_c_design = 24.15        # coupling length the device is laid out for (μm)
+L_c_design = 24.15        # coupling length the device is laid out for (μm); set for this gap and w_wg
 n_coupling_lengths = 2.0  # device length in units of L_c (2 -> one full crossover and back)
 
 sim_y = 4.0    # lateral domain (μm)
@@ -171,8 +173,8 @@ for strip in strips:
           f"{strip.size[1]} x {strip.size[2]} um")
 print(f"  monitor: z = {z_world:+.4f} um, {size_x:.2f} x {size_y:.2f} um, 3 voxels thick")
 
-run = submit(setup, sampling_warnings=False).wait()   # x is coarse on purpose
-print(f"Time {run.elapsed:.1f} s; Iterations {run.iterations}; Residual {run.residual_norm}")
+run = submit(setup, sampling_warnings=False).wait()   # no sampling checks: x is coarse on purpose
+print(f"Iterations {run.iterations}; Residual {run.residual_norm}")
 
 u = run.get_monitors()[0]
 
@@ -192,7 +194,7 @@ field_top = ey[:, :, ey.shape[2] // 2]
 
 intensity = np.abs(field_top) ** 2
 # x axis sized from the monitor's returned length.
-x =np.arange(intensity.shape[0]) * dx
+x = np.arange(intensity.shape[0]) * dx
 top_band = np.abs(y - y_top) < (w_wg / 2 + gap / 2)
 bot_band = np.abs(y - y_bot) < (w_wg / 2 + gap / 2)
 p_top = intensity[:, top_band].sum(axis=1)
@@ -214,12 +216,9 @@ _p, _cov = curve_fit(_beat, x[_keep], _frac[_keep], p0=[L_c_design, launch_end, 
                      maxfev=40000)
 L_c_measured, L_c_err = float(_p[0]), float(np.sqrt(np.diag(_cov))[0])
 print(f"Coupling length: {L_c_design:.2f} um designed, {L_c_supermodes:.2f} um from the solved "
-      f"supermodes, {L_c_measured:.2f} +/- {L_c_err:.2f} um measured "
+      f"supermodes, {L_c_measured:.2f} +/- {L_c_err:.2g} um measured "
       f"({100*(L_c_supermodes-L_c_measured)/L_c_measured:+.1f}% prediction error)")
 print(f"  peak transfer into the second guide: {_frac[_keep].max():.1%}")
-
-import matplotlib.pyplot as plt
-from matplotlib.colors import LogNorm
 
 extent = [0, sim_x, sim_y, 0]
 fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(11, 6), height_ratios=[2, 1], sharex=True)
@@ -227,8 +226,8 @@ fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(11, 6), height_ratios=[2, 1], shar
 im = ax1.imshow(intensity.T / intensity.max(), cmap="inferno", extent=extent,
                 norm=LogNorm(vmin=1e-3, vmax=1.0), aspect="auto")
 ax1.set_ylabel(r"$y~(\mu m)$ -- lateral")
-ax1.set_title(f"3D directional coupler: evanescent power exchange (gap={gap} um, "
-              f"$L_c$ = {L_c_supermodes:.1f} um from the supermodes / {L_c_measured:.1f} um measured, mid-core z)")
+ax1.set_title(f"3D directional coupler: evanescent power exchange (gap={gap} um, mid-core z)\n"
+              f"$L_c$ = {L_c_supermodes:.1f} um from the supermodes / {L_c_measured:.1f} um measured")
 fig.colorbar(im, ax=ax1, fraction=0.025, pad=0.02).ax.set_title(r"$|E_y|^2$")
 
 norm = (p_top + p_bot)[int((launch_end + 1.0) / dx)]

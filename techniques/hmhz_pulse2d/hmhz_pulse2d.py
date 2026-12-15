@@ -25,15 +25,16 @@
 #    waves go as exp(+i k x), the exp(-iωt) convention, hence conj(U_k) with numpy's
 #    exp(+iωt) inverse transform.
 #
-# Check: the |u|^2 peak, tracked over time, moves at the speed of light. The field is
-# animated as the pulse crosses the domain.
+# Check: the |u|^2 peak, tracked over time, moves at the speed of light. The peak sits on a
+# carrier crest sampled on the 0.2 μm grid, so it advances in uneven steps; the slope of a
+# straight-line fit gives the speed. The field is animated as the pulse crosses the domain:
+# the GIF goes to the output folder, the notebook shows its last frame.
 #
 # Size: 23 solves, each 0.019 Mvoxel including boundaries, 0.0004 GB of memory (service estimate).
 
 
 # %%
 import numpy as np
-from time import time
 import matplotlib.pyplot as plt
 import matplotlib.animation as animation
 
@@ -78,7 +79,6 @@ source_position = [0, 0, 0]  # in pixels
 # One solve per frequency bin; periodic in y (and the singleton z), absorbing in x.
 fields = np.zeros((len(bins), N_X, N_Y), dtype=np.complex64)
 total_iterations = 0
-start = time()
 for k, f in enumerate(f_solve):
     print(f"Simulation: {k + 1}/{len(bins)}, wavelength {C_LIGHT / f:.3f} um")
     u, iterations, residual_norm = simulate(
@@ -91,7 +91,7 @@ for k, f in enumerate(f_solve):
     )
     fields[k] = u  # u is a host numpy array of shape (N_X, N_Y)
     total_iterations += iterations
-print(f"Total simulation time: {time() - start:.2f} s, {total_iterations} iterations")
+print(f"{total_iterations} iterations in total")
 
 # %%
 # Field in the time domain: weight each solve by the pulse spectrum and sum the bins.

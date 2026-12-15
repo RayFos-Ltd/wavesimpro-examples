@@ -14,9 +14,9 @@
 # # 2-D flat metalens — cross-section
 # A 2-D (x, y) cross-section of a flat focusing lens. The domain is one voxel thick in
 # z and periodic there (a true 2-D solve). Polarization is z (TM, E_z) —
-# z is the invariant direction, so E is transverse to the +x propagation. The full field is
-# saved to metalens_2d_field.npy so the focus can be inspected numerically
-# (peak location, beam width, spot FWHM).
+# z is the invariant direction, so E is transverse to the +x propagation. The script prints
+# the brightest on-axis point; the full field is saved to metalens_2d_field.npy for other
+# checks, such as the spot width.
 #
 # Size: 0.516 Mvoxel including boundaries, 0.027 GB of memory (service estimate).
 #
@@ -30,10 +30,9 @@
 #     φ(y) = k₀ · (n − 1) · h(y),   wrapped so h ∈ [0, λ/(n−1)) spans a full 2π,
 #
 # set to the hyperbolic lens phase φ(r) = sign·k₀(√(r²+f²) − f) wrapped to [0, 2π).
-# The material is solid and fully resolved (no sub-wavelength features, no
-# effective-medium approximation), so the phase is physically imprinted and the lens
-# focuses to a diffraction-limited spot. A surface relief is the simplest realization
-# in 2-D.
+# The material is solid and fully resolved (zones no narrower than λ/NA ≈ 1.4 μm at the
+# rim, no effective-medium approximation), so the phase is physically imprinted and the
+# lens focuses. A surface relief is the simplest realization in 2-D.
 #
 # Outputs (in output/mx_metalens_2d/):
 #   * metalens_2d_field.png   — the X–Y |E| map (focal cone);
@@ -41,7 +40,6 @@
 
 
 # %%
-from time import time
 
 import numpy as np
 import matplotlib.pyplot as plt
@@ -150,7 +148,6 @@ source_values, source_position = apodise((source_values, source_position),
 
 # %%
 print("\nRunning 2-D simulation...")
-start = time()
 u, iterations, residual_norm = simulate(
     permittivity=permittivity,
     sources=[(source_values, source_position)],
@@ -159,7 +156,7 @@ u, iterations, residual_norm = simulate(
     boundary_width=2.5,  # absorbing boundary width, μm (≈5 λ)
     periodic=(False, False, True),  # periodic z → 2-D
 )
-print(f"Time {time() - start:.1f} s; Iterations {iterations}; Residual {residual_norm:.2e}")
+print(f"Iterations {iterations}; Residual {residual_norm:.2e}")
 
 u = np.asarray(u)  # vector field, (3, nx, ny) in 2-D (singleton z dropped)
 intensity = (np.abs(u) ** 2).sum(axis=0)  # |E|²
@@ -192,11 +189,12 @@ im = ax.imshow(amp.T, cmap="inferno", extent=extent,
 ax.axvline(x_relief0, color="cyan", lw=0.8, ls="--", alpha=0.7)
 ax.axvline(x_relief1, color="cyan", lw=0.8, ls="--", alpha=0.7)
 ax.axvline(x_focus, color="lime", lw=0.8, ls=":", alpha=0.7)
+ax.plot(ix_focus * pixel_size, cy, "+", color="white", ms=12, mew=2)
 ax.set_xlim(x_sub0, nx * pixel_size)
 ax.set_xlabel(r"$x~(\mu m)$ — propagation")
 ax.set_ylabel(r"$y~(\mu m)$ — aperture")
 ax.set_title(f"2-D metalens (aperture {aperture} μm, f = {focal_length} μm, NA = {NA:.2f})\n"
-             "cyan = relief layer, green dotted = design focus")
+             "cyan = relief layer, green dotted = design focus, + = measured focus")
 fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04).ax.set_title(r"$|E|$")
 fig.tight_layout()
 fig.savefig(f"{OUTPUT_DIR}/metalens_2d_field.png", dpi=300, bbox_inches="tight")

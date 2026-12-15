@@ -24,7 +24,7 @@
 # The DOE phase φ(y, z) is computed offline by the **Gerchberg–Saxton (GS)**
 # algorithm — a few dozen forward/back propagations between the DOE plane and the
 # image plane, each time keeping the phase but resetting the amplitude to the known
-# constraint (uniform illumination at the DOE, the target picture at the image). GS
+# constraint (the illumination amplitude at the DOE, the target picture at the image). GS
 # is pure NumPy here (FFT-based **angular-spectrum** propagation); it is *not* the
 # wave solve. Its output is a continuous phase map that we then realize physically as
 # a surface-relief **kinoform**:
@@ -60,8 +60,8 @@
 # wave orders. The real relief has finite thickness, voxel-quantized steps, wavelength-
 # scale features that scatter into high angles, and a substrate that reflects — all
 # near-field effects the thin-screen model omits. The full-wave solve reconstructs the
-# image *rigorously*, and the script reports how close the rigorous reconstruction is
-# to both the target and the thin-screen prediction. Image formation here is pure
+# image *rigorously*, and the script reports how closely the rigorous reconstruction and
+# the thin-screen prediction each match the target. Image formation here is pure
 # coherent diffraction summed across the aperture — there is no ray-optics picture of
 # it, so a ray tracer cannot produce this image at all.
 #
@@ -69,8 +69,8 @@
 # ---------------------
 # Scalar Helmholtz (one CW wavelength, linear, non-magnetic). Scalar is the standard
 # model for diffractive image formation (Fourier optics is scalar) and keeps the voxel
-# budget low. Output is the steady-state complex field; |field|² at the reconstruction
-# plane is the projected image.
+# budget low. Output is the steady-state complex field of the whole domain, returned in
+# full (no monitors); |field|² at the reconstruction plane is the projected image.
 #
 # Geometry (propagation = X; transverse image plane = Y, Z)
 # ---------------------------------------------------------
@@ -78,7 +78,8 @@
 # propagation → reconstruction plane → a little more air. The plane wave enters, the
 # relief imprints φ(y, z), and the image self-assembles by diffraction at x ≈
 # relief-exit + ``z_rec``. Open (absorbing) boundaries on all six faces; the plane
-# wave is Tukey-tapered to the aperture so it does not diffract off the domain edges.
+# wave fills the square DOE aperture, 7 µm from the domain walls, and its amplitude
+# rolls off to zero at the aperture edges (Tukey window, ``taper``).
 #
 # Everything that sets the scene is a top-level variable so the example re-scales.
 #
@@ -100,7 +101,6 @@
 
 
 # %%
-from time import time
 
 import numpy as np
 import matplotlib.pyplot as plt
@@ -147,7 +147,7 @@ target_fontsize = 50  # glyph size on the render canvas — controls how much of
 #                       reconstruction plane is set by aperture × image_fraction, not by this.
 target_rotate_k = 1  # rotate the target image by k*90° (np.rot90 convention). Set so the
 #                      reconstruction reads upright in a 3-D view of the saved volume; the 2D
-#                      Figure 1 panel then shows it rotated, which is expected. -1 = clockwise.
+#                      Figure 1 panels then show it rotated (0 = upright there). -1 = clockwise.
 
 # (#2) Band-limit the target: binarize the rendered glyphs, then lightly blur so the DOE
 # is asked only for spatial frequencies it can deliver (sharp edges → speckle).
@@ -196,7 +196,7 @@ n_size = (sim_size / pixel_size).astype(int)
 nx, ny, nz = (int(v) for v in n_size)
 cy = cz = transverse / 2  # optical axis (Y, Z centre), μm
 
-taper = 0.2          # Tukey taper fraction for the plane wave / illumination in Y, Z
+taper = 0.2          # fraction of the aperture width (Y and Z) in the illumination's cosine edge ramps
 vol_downsample = 2   # downsample factor for the saved 3-D volume
 
 print(f"Domain {sim_size} μm = {nx}x{ny}x{nz} voxels ({nx * ny * nz / 1e6:.1f} Mvoxel without boundaries)")
@@ -220,8 +220,9 @@ def render_target(text, n_pix, fontsize=target_fontsize):
     Drawn on a 600 px canvas in a bold proportional sans, then resampled to the image grid.
     ``fontsize`` sets how much of the canvas the text fills: raise it until the widest line
     nearly fills the canvas, lower it for more margin. Rendered on an explicit Agg canvas so
-    it works regardless of the interactive backend; falls back to a simple icon if font
-    rendering is unavailable. Swap this out to load your own logo instead.
+    it works regardless of the interactive backend; the glyph shapes follow the sans-serif
+    font Matplotlib finds on this system. Falls back to a simple icon, with a printed note,
+    if font rendering is unavailable. Swap this out to load your own logo instead.
     """
     try:
         from matplotlib.figure import Figure
@@ -260,8 +261,8 @@ def build_target():
 
     The rendered mask is indexed (row=vertical, col=horizontal); the transverse planes
     are later shown transposed (y horizontal, z vertical), so we transpose the mask once
-    here — the displayed image then reads upright, and because the DOE phase is designed
-    FROM this target, the reconstructions inherit the same orientation and stay aligned.
+    here; ``target_rotate_k`` then rotates the whole image. Because the DOE phase is
+    designed FROM this target, the reconstructions inherit its orientation and stay aligned.
     """
     n_img = int(image_fraction * aperture / pixel_size)  # (#4) image smaller than aperture
     glyphs = render_target(target_text, n_img).T
@@ -282,16 +283,18 @@ def build_target():
 target = build_target()
 
 # %% [markdown]
-# ### Illumination amplitude (apodized aperture), shared by GS and the source
+# ### Illumination amplitude (Tukey-tapered square aperture), shared by GS and the source
 
 # %%
-ax_t = tukey(ny, taper).astype(np.float64)
-az_t = tukey(nz, taper).astype(np.float64)
-A0 = np.outer(ax_t, az_t)
-yy = (np.arange(ny) - ny / 2) * pixel_size
-zz = (np.arange(nz) - nz / 2) * pixel_size
-Y, Z = np.meshgrid(yy, zz, indexing="ij")
-A0[(np.abs(Y) > aperture / 2) | (np.abs(Z) > aperture / 2)] = 0.0
+def aperture_window(n):
+    """Tukey window across the aperture on an n-pixel axis, zero outside it."""
+    inside = np.abs((np.arange(n) - n / 2) * pixel_size) <= aperture / 2
+    w = np.zeros(n)
+    w[inside] = tukey(int(inside.sum()), taper)
+    return w
+
+
+A0 = np.outer(aperture_window(ny), aperture_window(nz))
 
 # %% [markdown]
 # ### Band-limited angular-spectrum propagator (propagating orders only)
@@ -322,7 +325,7 @@ def design_phase(seed):
         image = angular_spectrum(g, z_rec)             # forward to the image plane
         image = target * np.exp(1j * np.angle(image))  # enforce the target amplitude
         g = angular_spectrum(image, -z_rec)            # back to the DOE plane
-        g = A0 * np.exp(1j * np.angle(g))              # enforce uniform illumination
+        g = A0 * np.exp(1j * np.angle(g))              # enforce the illumination amplitude
     return np.angle(g)
 
 
@@ -378,7 +381,6 @@ near_sum = np.zeros((ny, nz))         # near-field |E|, summed
 vol_sum = None                        # downsampled |E| volume, summed
 phi_doe0 = best_ix = None
 total_iters = 0
-t_all = time()
 
 for s in range(n_seeds):
     print(f"\n[seed {s + 1}/{n_seeds}] designing DOE phase "
@@ -390,7 +392,6 @@ for s in range(n_seeds):
     source_position = [int(x_src / pixel_size), 0, 0]    # scalar: (x, y, z) in pixels
 
     print(f"[seed {s + 1}/{n_seeds}] running simulation...")
-    start = time()
     u, iterations, residual_norm = simulate(
         permittivity=permittivity,
         sources=[(source_values, source_position)],
@@ -399,7 +400,7 @@ for s in range(n_seeds):
         boundary_width=2.5,  # absorbing boundary width, μm (≈5 λ), open on all six faces
         periodic=(False, False, False),
     )
-    print(f"[seed {s + 1}/{n_seeds}] Time {time() - start:.1f} s; "
+    print(f"[seed {s + 1}/{n_seeds}] "
           f"Iterations {iterations}; Residual {residual_norm:.2e}")
     total_iters += iterations
 
@@ -413,6 +414,7 @@ for s in range(n_seeds):
         ix_s0 = int((x_relief1 + 0.5 * z_rec) / pixel_size)
         ix_s1 = min(int((x_relief1 + 1.5 * z_rec) / pixel_size), nx - 1)
         best_ix, best_corr = ix_design, -1.0
+        # Scan 0.5-1.5 z_rec in about 40 steps, so the plane is found to ~z_rec/40.
         for ix in range(ix_s0, ix_s1, max(1, (ix_s1 - ix_s0) // 40)):
             c = correlation(amp[ix] ** 2, target)
             if c > best_corr:
@@ -433,7 +435,7 @@ amp_xy = amp_xy_sum / n_seeds
 near = near_sum / n_seeds
 vol_avg = (vol_sum / n_seeds).astype(np.float32)
 x_image_meas = best_ix * pixel_size
-print(f"\nAll {n_seeds} simulation(s) done in {time() - t_all:.1f} s "
+print(f"\nAll {n_seeds} simulation(s) done "
       f"(total {total_iters} iterations).")
 
 # %% [markdown]

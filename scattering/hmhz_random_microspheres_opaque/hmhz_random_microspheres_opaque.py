@@ -18,8 +18,8 @@
 # strongly scattering media", Opt. Lett. 32, 2309 (2007). That paper
 # used rutile TiO2 pigment (n ≈ 2.7), 10.1 μm thick, transport mean free path
 # ℓ* ≈ 0.55 μm -> L/ℓ* ≈ 18, so light inside it scatters hundreds of times. Here we
-# use rutile-grade index contrast, a thick densely-packed slab, and a domain large
-# enough that the transmitted speckle is measured in the far field.
+# use rutile-grade index contrast, a thick densely-packed slab, and a domain long
+# enough to measure the transmitted speckle 8.4 μm behind the slab ("far field" below).
 #
 # The grid is ~77 Mvoxel without the absorbing boundaries.
 #
@@ -30,7 +30,7 @@
 #   * **Speckle intensity contrast** C = std(I)/mean(I) on the transmitted plane.
 #     Fully developed (Rayleigh) speckle -> C = 1; their Fig. 3a is fully developed.
 #   * **Far-field speckle grain size** from the transverse intensity autocorrelation,
-#     measured well behind the slab (so sub-λ near-field structure has dropped off).
+#     measured 8.4 μm behind the slab (so sub-λ near-field structure has dropped off).
 #     The paper reports that the speckle is uncorrelated beyond about one wavelength,
 #     so the far-field grain should be ~λ/2.
 #   * **Scattering regime** L/ℓ* (rough Mie estimate, clearly caveated) vs ≈ 18.
@@ -44,11 +44,11 @@
 #   * microspheres_opaque_xy_slice.png   — X–Y cut: clean wave in, dense speckle;
 #   * microspheres_opaque_transverse.png — Y–Z planes vs depth + far-field speckle;
 #   * microspheres_opaque_convergence.png — residual norm vs iteration;
-#   * microspheres_opaque_volume.npy / _index.npy — downsampled volumes for 3-D rendering.
+#   * microspheres_opaque_volume.npy / _index.npy — downsampled volumes for 3-D rendering
+#     (data only; this script does not render them).
 
 
 # %%
-from time import time
 
 import numpy as np
 import matplotlib.pyplot as plt
@@ -121,19 +121,18 @@ def report_setup():
     print(f"Domain {sim_size} μm = {nx}x{ny}x{nz} = {nx * ny * nz / 1e6:.0f} Mvoxel without boundaries")
     print(f"Layout (x): air {front_gap} | slab {x_slab0}–{x_slab1} ({slab_thickness:.0f} μm = "
           f"{slab_thickness / wavelength:.0f} λ) | rear gap {rear_gap}; far plane x = {x_far:.1f} μm")
-    _scattering_regime()
 
 
-def _scattering_regime():
+def scattering_regime(fill):
     """Order-of-magnitude transport mean free path ℓ* and L/ℓ* (orientation only).
 
-    Uses a crude geometric scattering efficiency (Q_sca ~ 2 for a large sphere) and
-    a forward-anisotropy guess g. The measured comparison is the speckle contrast C
-    computed after the solve.
+    Uses the fill fraction the packer achieved, a crude geometric scattering
+    efficiency (Q_sca ~ 2 for a large sphere) and a forward-anisotropy guess g. The
+    measured comparison is the speckle contrast C computed after the solve.
     """
     r = sphere_radius
     sphere_volume = 4.0 / 3.0 * np.pi * r**3
-    n_density = fill_fraction / sphere_volume  # spheres per μm³
+    n_density = fill / sphere_volume  # spheres per μm³
     sigma_sca = 2.0 * np.pi * r**2  # μm², rough large-sphere value
     ell_s = 1.0 / (n_density * sigma_sca)  # scattering mean free path, μm
     g = 0.5  # anisotropy guess at high contrast (less forward-peaked)
@@ -148,7 +147,8 @@ def pack_spheres():
 
     Uses a spatial cell list (each candidate is tested only against spheres in the
     27 neighbouring cells). Stops at the target
-    count or when it jams (many consecutive rejections); reports the achieved fill.
+    count or when it jams (many consecutive rejections); returns the centres and the
+    achieved fill.
     """
     rng = np.random.default_rng(seed)
     r = sphere_radius
@@ -185,7 +185,7 @@ def pack_spheres():
     note = " — stopped at the RSA jamming limit" if fails >= max_fails else ""
     print(f"Packed {len(centers)} spheres (target {target_count}); "
           f"achieved fill {achieved:.3f} (requested {fill_fraction:.3f}){note}")
-    return centers
+    return centers, achieved
 
 
 def build_permittivity(centers):
@@ -220,9 +220,14 @@ def make_source():
     return apodise((values, position), axes="yz", alpha=taper)
 
 
+reported = set()  # iterations already printed by progress()
+
+
 def progress(domain, iteration, x, residual_norm, **kwargs):
-    """Solver callback: print convergence progress every 500 iterations."""
-    if iteration % 500 == 0:
+    """Solver callback: print convergence progress every 500 iterations, once each (the
+    client can report the same iteration more than once)."""
+    if iteration % 500 == 0 and iteration not in reported:
+        reported.add(iteration)
         print(f"  iter {iteration:>6}: residual {residual_norm:.2e}")
     return True
 
@@ -255,7 +260,7 @@ def save_volumes(amp, permittivity):
     print(f"Saved downsampled |field| + index volumes ({amp[::ds, ::ds, ::ds].shape}) to output/{NAME}/")
 
 
-def plot_xy_slice(amp, contrast):
+def plot_xy_slice(amp, contrast, fill):
     """Figure 1: X–Y cut through the volume (z = centre)."""
     sl = amp[:, :, nz // 2]
     vmax = sl.max()
@@ -267,7 +272,7 @@ def plot_xy_slice(amp, contrast):
     ax.axvline(x_slab1, color="cyan", lw=0.8, ls="--", alpha=0.7)
     ax.set_xlabel(r"$x~(\mu m)$ — propagation")
     ax.set_ylabel(r"$y~(\mu m)$ — transverse")
-    ax.set_title(f"Opaque scattering slab: n={sphere_index.real}, fill {fill_fraction}, "
+    ax.set_title(f"Opaque scattering slab: n={sphere_index.real}, fill {fill:.2f}, "
                  f"{slab_thickness / wavelength:.0f} λ thick  (C = {contrast:.2f})\n"
                  "rutile-grade contrast drives diffusive multiple scattering (cyan = slab faces)")
     fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04).ax.set_title(r"$|E|$")
@@ -311,12 +316,12 @@ def plot_convergence(residual_norm, iterations):
 def main():
     report_setup()
 
-    centers = pack_spheres()
+    centers, achieved_fill = pack_spheres()
+    scattering_regime(achieved_fill)
     permittivity = build_permittivity(centers)
     source_values, source_position = make_source()
 
     print("\nRunning simulation...")
-    start = time()
     u, iterations, residual_norm = simulate(
         permittivity=permittivity,
         sources=[(source_values, source_position)],
@@ -328,7 +333,7 @@ def main():
         callback=progress,
     )
     final_res = residual_norm[-1] if np.ndim(residual_norm) else residual_norm
-    print(f"Time {time() - start:.1f} s; Iterations {iterations}; Final residual {final_res:.2e}")
+    print(f"Iterations {iterations}; Final residual {final_res:.2e}")
 
     amp = np.abs(np.asarray(u))
 
@@ -340,7 +345,7 @@ def main():
     print(f"Far-field speckle grain size ≈ {grain:.2f} μm = {grain / wavelength:.2f} λ "
           f"(paper: no correlations beyond ~1 λ)")
 
-    plot_xy_slice(amp, contrast)
+    plot_xy_slice(amp, contrast, achieved_fill)
     plot_transverse(amp, contrast)
     plot_convergence(residual_norm, iterations)
     print(f"Saved output/{NAME}/microspheres_opaque_xy_slice.png, _transverse.png, _convergence.png")

@@ -15,7 +15,7 @@
 # A plane wave enters a slab of randomly packed dielectric microspheres (n ≈ 1.33,
 # a water-like index with a touch of absorption) suspended in air. After only a few
 # layers the smooth incident wavefront has shattered into a fully three-dimensional
-# **speckle** field: the coherent sum of light scattered off thousands of spheres
+# **speckle** field: the coherent sum of light scattered off about a thousand spheres
 # along every possible path. Disordered-medium scattering of this kind is the
 # canonical problem the convergent/modified Born series (MBS) was developed for
 # (Osnabrugge, Leedumrongwatthanakun & Vellekoop, J. Comput. Phys. 322, 2016).
@@ -34,17 +34,19 @@
 # Scalar Helmholtz (one CW frequency, linear, non-magnetic). The scalar model — not
 # vector Maxwell — is the standard description of disordered-medium scattering and
 # carries one field component instead of three. The output is the steady-state
-# complex field; |field|² is the speckle intensity.
+# complex field; |field|² is the speckle intensity. The figures label this scalar
+# field |E|.
 #
 # Geometry (propagation = X; transverse = Y, Z)
 # ---------------------------------------------
-#   * A cube domain. A slab spanning x ∈ [x_slab0, x_slab1] is packed with randomly
+#   * A box domain. A slab spanning x ∈ [x_slab0, x_slab1] is packed with randomly
 #     placed, non-overlapping dielectric microspheres (radius ``sphere_radius``,
 #     index ``sphere_index`` ≈ 1.33 + small absorption) in an air background; air
 #     gaps before and after the slab let the speckle radiate out the far side.
 #   * Spheres are placed by random sequential addition with overlap rejection up to
 #     a target fill fraction, then rasterized into a per-voxel permittivity (n²)
-#     grid. The achieved fill fraction is reported (RSA jams below the target).
+#     grid as voxel staircases (no sub-pixel averaging). The achieved fill fraction
+#     is reported (RSA jams below the target).
 #   * Open (absorbing) boundaries on all six faces; the apodized plane-wave source
 #     is tapered (Tukey window) in Y and Z so there is no hard-aperture diffraction
 #     off the domain edges.
@@ -64,13 +66,13 @@
 #     depth, showing the speckle building up through the slab and the transmitted
 #     speckle pattern on the far side;
 #   * microspheres_volume.npy    — a downsampled |field| volume for 3-D
-#     rendering, plus microspheres_index.npy (downsampled index map).
+#     rendering, plus microspheres_index.npy (downsampled index map); data only,
+#     this script does not render them.
 #
 # The sphere packing + rasterization is built directly with NumPy.
 
 
 # %%
-from time import time
 
 import numpy as np
 import matplotlib.pyplot as plt
@@ -89,11 +91,11 @@ configure(description=NAME)
 # %%
 wavelength = 1.0  # Wavelength in micrometer (μm), in the air background (n = 1)
 pixel_size = wavelength / 8  # Grid spacing in μm. ~8 px/λ in air, ~6 px/λ inside the
-#                              n=1.33 spheres -> each sphere is ~12 voxels across, so the
-#                              curved surface is well resolved rather than staircased.
+#                              n=1.33 spheres -> each sphere is ~12 voxels across, a fine
+#                              voxel staircase of the curved surface.
 #                              Use λ/5 for a coarser grid, λ/10 for a finer one.
 
-# Domain: a cube. X = propagation, Y, Z = transverse. Scale sim_size up (and
+# Domain: X = propagation, Y, Z = transverse. Scale sim_size up (and
 # fill_fraction toward ~0.35) for a larger slab.
 sim_size = np.array([26.0, 20.0, 20.0])  # (x, y, z) simulation size in μm
 n_size = (sim_size / pixel_size).astype(int)
@@ -214,7 +216,6 @@ source_values, source_position = apodise((source_values, source_position),
 
 # %%
 print("\nRunning simulation...")
-start = time()
 u, iterations, residual_norm = simulate(
     permittivity=permittivity,
     sources=[(source_values, source_position)],
@@ -223,7 +224,7 @@ u, iterations, residual_norm = simulate(
     boundary_width=5.0,  # absorbing boundary width, μm (5 λ), open on all six faces
     periodic=(False, False, False),
 )
-print(f"Time {time() - start:.1f} s; Iterations {iterations}; Residual {residual_norm:.2e}")
+print(f"Iterations {iterations}; Residual {residual_norm:.2e}")
 
 u = np.asarray(u)  # scalar field, (nx, ny, nz), host NumPy
 amp = np.abs(u)
@@ -290,7 +291,8 @@ fig2.savefig(f"{OUTPUT_DIR}/microspheres_transverse.png", dpi=300, bbox_inches="
 
 # %%
 # Speckle intensity contrast C = std(I)/mean(I); C -> 1 for fully developed
-# (Rayleigh) speckle. Measured on the transmitted far-side plane.
+# (Rayleigh) speckle. Measured on the transmitted far-side plane, for one packing,
+# with no uncertainty estimate.
 ix_far = int(min(x_slab1 + 2.0, (nx - 1) * pixel_size) / pixel_size)
 intensity = amp[ix_far, :, :] ** 2
 contrast = intensity.std() / intensity.mean()

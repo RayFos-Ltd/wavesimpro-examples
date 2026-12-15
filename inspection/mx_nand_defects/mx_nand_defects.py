@@ -36,8 +36,14 @@
 #
 # Size: 8 solves, the largest 34.56 Mvoxel including boundaries, 1.80 GB of memory (service estimate).
 
+# %% [markdown]
+# > **Running this notebook**
+# > * **Environment:** from the repository root, `pip install -e .[notebooks]` installs the client, the helpers, Jupyter and Jupytext.
+# > * **No account needed before the Solve section:** the cells above it run locally (no cloud call).
+# > * **Simulations start in the Solve section** and run on the WaveSimPro cloud. They need an API key from [studio.rayfos.com/api-access](https://studio.rayfos.com/api-access). On the first run the client detects that no key is registered and prints how to add one.
+# > * **Outputs:** figures and the monitor fields are saved to `output/mx_nand_defects/` under the repository root (git-ignored).
+
 # %%
-from time import time
 
 import numpy as np
 import matplotlib.pyplot as plt
@@ -110,7 +116,10 @@ print(f"Objective NA {NA}: resolution {wavelength / (2 * NA) * 1e3:.0f} nm")
 # `build(defect, pair)` returns a material-code map; the permittivity is the squared index
 # of each code. The plugs sit on the lattice sites, one of them at the cell centre, and
 # the cell edge cuts the outermost row in half, which the periodic boundary joins up
-# again. Each case is a name, a defect type and the pair of layers it sits in.
+# again. Each case is a name, a defect type and the pair of layers it sits in. A bridge or
+# residue is named by the depth of the top of its tungsten layer, the void by its centre;
+# the signal table and plot place every case at the middle of its tungsten layer, 15 nm
+# below that top.
 
 # %%
 def build(defect=None, pair=None):
@@ -221,12 +230,11 @@ monitors = [layer_monitor("plane", "z", iz_meas), layer_monitor("side", "y", iy_
 
 
 def solve(code):
-    start = time()
     (plane, side), iterations, residual = simulate(
         permittivity=(INDEX[code] ** 2).astype(np.complex64), sources=[source], wavelength=wavelength,
         pixel_size=pixel_size, boundary_width=boundary_width, periodic=(True, True, False),
         threshold=threshold, monitors=monitors)
-    print(f"  {time() - start:.1f} s, {iterations} iterations, residual {residual:.1e}")
+    print(f"  {iterations} iterations, residual {residual:.1e}")
     return {"plane": plane.reshape(3, nx, ny), "side": np.sqrt(np.sum(np.abs(side.reshape(3, nx, nz)) ** 2, axis=0))}
 
 
@@ -318,6 +326,7 @@ fig.savefig(f"{OUTPUT_DIR}/nand_images.png", dpi=200)
 print(f"\n{'case':16s} {'depth nm':>9s} {'peak signal':>12s} {'rms':>10s} {'offset':>10s}")
 for name in CASES:
     print(f"{name:16s} {depth[name]:9.0f} {signal_peak[name]:12.2e} {np.sqrt(np.mean(diffs[name] ** 2)):10.2e} {offset[name]:10.2e}")
-print(f"Saved output/{NAME}/nand_setup.png, _defects.png, _field.png, _images.png")
+print(f"Saved nand_setup.png, nand_defects.png, nand_field.png, nand_images.png and "
+      f"nand_fields.npz to output/{NAME}/")
 
 plt.show()

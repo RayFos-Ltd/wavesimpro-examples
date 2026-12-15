@@ -53,7 +53,6 @@
 
 # %%
 import numpy as np
-from time import time
 import matplotlib.pyplot as plt
 
 from wsutils.create_source import gaussian_beam
@@ -77,7 +76,7 @@ sim_size = np.array([12.0, 8.0])  # (x, y) simulation size in micrometer (μm)
 n_size = (sim_size / pixel_size).astype(int)
 nx, ny = int(n_size[0]), int(n_size[1])
 crystal_x0 = 2.0  # x of the first rod column (μm)
-x_detector = int(9.0 / pixel_size)  # transmission probe, behind the crystal
+x_detector = int(9.0 / pixel_size)  # transmission probe: the line x = 9 μm, 1.8 μm past the last rod column
 
 
 def build_rod_lattice():
@@ -146,13 +145,12 @@ transmittance = []
 fields = {}
 for wavelength in wavelengths:
     print(f"\nλ = {wavelength:.3f} μm (a/λ = {lattice_constant / wavelength:.2f})")
-    start = time()
     ez_crystal, iterations = transmitted_field(permittivity, wavelength)  # with the crystal
     ez_free, _ = transmitted_field(permittivity_free, wavelength)  # bare-background reference
     T = probe_power(ez_crystal) / probe_power(ez_free)  # true transmittance
     transmittance.append(T)
     fields[wavelength] = ez_crystal
-    print(f"  {time() - start:.1f} s ({iterations} iters); transmittance T = {T:.2e}")
+    print(f"  {iterations} iters; transmittance T = {T:.2e}")
 
 transmittance = np.array(transmittance)
 inv_lambda = lattice_constant / np.array(wavelengths)  # a/λ (normalised frequency)
@@ -173,9 +171,12 @@ plt.show()
 
 # %% [markdown]
 # ### Plot 2: field maps, in-gap (reflected) vs out-of-gap (transmitted)
+# The maps put x = 0, y = 0 at the domain centre, while the printed crystal span counts
+# from the domain corner: the crystal sits at x = -4.0 to 1.2 μm on the maps, the
+# detector line at x = 3.0 μm.
 
 # %%
-in_gap = min(wavelengths, key=lambda wl: abs(lattice_constant / wl - 0.36))  # ~mid-gap
+in_gap = min(wavelengths, key=lambda wl: abs(lattice_constant / wl - 0.36))  # mid-gap: 0.34 and 0.38 are equally close, rounding picks 0.34
 out_gap = min(wavelengths, key=lambda wl: lattice_constant / wl)  # lowest a/λ -> below gap
 print(f"\nField maps: in-gap λ = {in_gap:.3f} μm (reflected), out-of-gap λ = {out_gap:.3f} μm (transmitted)")
 plot_computed(fields[in_gap], pixel_size, log=True, save=True, filename=f"{OUTPUT_DIR}/{NAME}_field_in_gap")

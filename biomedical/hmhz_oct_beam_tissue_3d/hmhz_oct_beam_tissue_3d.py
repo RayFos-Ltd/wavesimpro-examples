@@ -26,7 +26,8 @@
 # beam, transverse planes every 10 um of depth, and a return plane in the water.
 #
 # Size: 5 solves (clear tissue, and four tissue seeds), each 330.1 Mvoxel including boundaries
-# (213 Mvoxel inside them), 10.0 GB of memory (service estimate). Monitor fields are kept under
+# (213 Mvoxel inside them), 10.0 GB of memory (service estimate). Each tissue solve uploads its
+# index, drawn on this machine, as a float32 array of those 213 Mvoxel. Monitor fields are kept under
 # ``output/hmhz_oct_beam_tissue_3d`` at the repository root, so a rerun re-analyses without
 # re-solving.
 #
@@ -63,7 +64,7 @@ NAME = "hmhz_oct_beam_tissue_3d"
 small_test = False    # True: a 24 x 24 x 40 um domain with a 4 um focus 20 um deep and one seed, to try the setup
 USE_MONITORS = True   # False: return and save the whole field (213 million complex values per solve)
 HERE = Path(__file__).resolve().parent if "__file__" in globals() else Path.cwd().resolve()
-ROOT = next(p for p in [HERE, *HERE.parents] if (p / "pyproject.toml").exists())
+ROOT = next(p for p in [HERE, *HERE.parents] if (p / "pyproject.toml").exists())   # the repository root
 OUTPUT_DIR = ROOT / "output" / NAME / ("small_test" if small_test else "")
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -391,8 +392,9 @@ print(f"Clear focus: FWHM {clear_focus['y']['fwhm']:.2f} x {clear_focus['z']['fw
 # %% [markdown]
 # ### Check of the tissue: decay of the unscattered beam
 # The unscattered part of the tissue field is its projection P on the clear field, on each
-# transverse plane and each row of the two axial sections; its power must fall as
-# exp(-depth / mean free path). In one realisation |P|^2 also holds scattered light that lands
+# transverse plane and each row of the two axial sections; to first order in d its power falls
+# as exp(-depth / mean free path). Fitted to the seed mean below, it comes out 5 to 16 % longer
+# than the mean free path set. In one realisation |P|^2 also holds scattered light that lands
 # in the beam's profile, with a random phase, so it averages out of |mean over seeds of P|^2.
 
 # %%
@@ -476,7 +478,7 @@ print(f"Focus {depth:.0f} um deep, relative to clear tissue: on-axis intensity {
 # varies about as much as its mean; the returned power sums many speckle grains and varies
 # much less.
 #
-# First-order estimates, with the light attenuated as exp(-path / mfp) both ways:
+# First-order estimates, for scale, with the light attenuated as exp(-path / mfp) both ways:
 #
 #     coupled fraction = k^2 Phi(2k) sinc^2(k pitch) * integral over depth of exp(-2 depth / mfp) / (pi w^2),
 #
@@ -557,7 +559,8 @@ print(f"Floor: returned power {returns['floor_power']:.0e}, coupled fraction {re
 
 # %% [markdown]
 # ### Solve record and results
-# Per-seed and per-plane values are written to ``results.json``.
+# Per-seed and per-plane values are written to ``results.json``. Iterations and residuals come
+# from each solve's saved record, also when its fields were loaded rather than solved.
 
 # %%
 (OUTPUT_DIR / "results.json").write_text(json.dumps(dict(

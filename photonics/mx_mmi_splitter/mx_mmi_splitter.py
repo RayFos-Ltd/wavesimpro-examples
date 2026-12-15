@@ -78,7 +78,7 @@ w_wg = 0.45    # single-mode access/output waveguide width (μm)
 # The design: the length at which a centred input re-images as two lobes, and where the
 # lobes sit. For a centred input the first two-fold image lies at 3/8 of the beat length
 # of the two lowest modes, with its lobes a quarter of the section width either side.
-L_mmi = 7.75          # multimode-section length (μm)
+L_mmi = 7.75          # multimode-section length (μm), set for W_mmi = 3.0; goes as W_mmi**2
 out_offset = W_mmi / 4  # output guide centres, either side of the axis (μm)
 
 # Linear tapers between the guides and the multimode section, as steps two voxels wider each.
@@ -216,8 +216,8 @@ for b in boxes:
               f"{b.size[1]} x {b.size[2]} um")
 print(f"  monitor: z = {z_world:+.4f} um, {size_x:.2f} x {size_y:.2f} um, 3 voxels thick")
 
-run = submit(setup, sampling_warnings=False).wait()   # x is coarse on purpose
-print(f"Time {run.elapsed:.1f} s; Iterations {run.iterations}; Residual {run.residual_norm}")
+run = submit(setup, sampling_warnings=False).wait()   # no sampling checks: x is coarse on purpose
+print(f"Iterations {run.iterations}; Residual {run.residual_norm}")
 
 u = run.get_monitors()[0]
 launched = run.mode_sources()[0]
@@ -252,6 +252,7 @@ print(f"Split at the output guides: {split_upper:.1%} / {1 - split_upper:.1%} "
 print(f"  imbalance {split_imbalance_db:+.2f} dB")
 
 # Transmission: the forward power of the output pair's two modes, as a fraction of the launch.
+# It comes from the mode port, while the split above compares |E_y|^2 on the monitor plane.
 _forward = {m["Label"]: m["ForwardPower"] for m in run.port_results()["Ports"][0]["Modes"]}
 transmission = _forward["TE0"] + _forward["TE1"]
 print(f"Transmission into the output modes: {_forward['TE0']:.1%} symmetric + "

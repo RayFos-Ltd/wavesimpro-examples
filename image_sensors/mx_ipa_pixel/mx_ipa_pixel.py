@@ -32,9 +32,9 @@
 #
 # **Two experiments**
 # * **Part 1 — sensitivity:** one periodic pixel, uniform illumination → absorbed fraction in the photodiode and FOM = A_sample / A_flat.
-#   Expected: A = 11.7 %, B = 14.4 % (FOM 1.24), C = 15.0 % (FOM 1.29).
+#   Expected: A = 11.7 %, B = 14.6 % (FOM 1.25), C = 15.1 % (FOM 1.29).
 # * **Part 2 — optical crosstalk:** an `N_PIX_XTALK × N_PIX_XTALK` pixel array (3×3 by default, 5×5 optional), only the centre pixel lit → absorbed power per photodiode.
-#   Expected neighbour-total / centre at 3×3: A 41.3 % (Gaussian tails baseline), B 100.1 %, C 46.2 %; at 5×5: A 45.0 %, B 130.3 %, C 53.7 %. Switched on/off with `RUN_CROSSTALK` (section 2.1).
+#   Expected neighbour-total / centre at 3×3: A 41.4 % (Gaussian tails baseline), B 100.1 %, C 46.3 %; with `N_PIX_XTALK = 5`: A 45.0 %, B 130.3 %, C 53.7 %. Switched on/off with `RUN_CROSSTALK` (section 2.1).
 #
 # These numbers describe this *simplified model* (perfect absorber below the photodiode, no AR layer, no color filters), not the physical device. The point of the example is the workflow: build the stack, run it, measure the absorption in each photodiode. Each simplification can be removed by extending the same medium-building code.
 #
@@ -76,7 +76,6 @@
 # ## 1. Setup & imports
 
 # %%
-from time import time
 
 import numpy as np
 import matplotlib.pyplot as plt
@@ -306,7 +305,7 @@ MAT_LEGEND = [Patch(facecolor=c, edgecolor="k", lw=0.5, label=n)
 
 # %% [markdown]
 # ### 6.1 Model summary
-# Physics model, grid, domain size of each experiment and boundary conditions. The figure after the printout draws the z-stack of one pixel with each layer's thickness, next to the Part 1 and Part 2 domains to scale (hatched = the absorbing boundaries the solver adds).
+# Physics model, grid, domain size of each experiment and boundary conditions. The Mvoxel counts including absorbers are local estimates, slightly below the service estimate in the Size line. The figure after the printout draws the z-stack of one pixel with each layer's thickness, next to the Part 1 and Part 2 domains to scale (hatched = the absorbing boundaries the solver adds).
 
 # %%
 lam_si = wavelength / n_si.real
@@ -603,7 +602,7 @@ plt.show()
 
 # %% [markdown]
 # ### 6.6 Sources, monitors and boundaries
-# * **(a)** Part 1 plane wave: uniform amplitude over the periodic cell, polarized along x.
+# * **(a)** Part 1 plane wave: uniform amplitude over the periodic cell, polarized along x. The printout gives the source voxel's top edge: voxel 12 spans 0.24–0.26 μm, centred on `z_src = 0.25`.
 # * **(b)** Part 2 Gaussian beam over the `N_PIX_XTALK × N_PIX_XTALK` array: only the centre lens is lit. The circle marks the amplitude half-maximum.
 # * **(c)** Gaussian profile along x through the centre. The share of source power falling outside the centre pixel explains the flat-sample (A) crosstalk baseline.
 # * **(d)** Part 2 side view with everything the solver will see: source plane, the two monitors (the returned regions), and the absorbing boundaries it adds outside the domain (hatched).
@@ -690,7 +689,7 @@ print("Part 1 uses the same z layout, but x and y are PERIODIC: absorbers are ad
 # ## 7. Run Part 1 — sensitivity
 # One periodic pixel under uniform illumination: a 60×60×300-voxel domain without boundaries. First an air-only reference run calibrates the incident |E₀|². Then each sample is solved and its absorbed fraction A and FOM = A / A_flat are printed.
 #
-# Expected: A = 11.7 %, B = 14.4 % (FOM 1.24), C = 15.0 % (FOM 1.29).
+# Expected: A = 11.7 %, B = 14.6 % (FOM 1.25), C = 15.1 % (FOM 1.29).
 
 # %%
 k0 = 2 * np.pi / wavelength
@@ -700,14 +699,14 @@ print(f"PART 1 — periodic pixel, uniform illumination, lambda = {wavelength*1e
 
 # |E0|² calibration: identical source in a uniform-air domain (incidence medium).
 eps_air = np.full((nxy1, nxy1, nz), n_air ** 2, dtype=np.complex64)
-esq_ref, _, _, _ = solve(eps_air, nxy1, (pw_values, pw_position), (True, True, False))
+esq_ref, _, iters, res = solve(eps_air, nxy1, (pw_values, pw_position), (True, True, False))
 e0sq = float(esq_ref.mean())
+print(f"  Air reference   ({iters} iters, res {res:.1e})")
 
 part1 = {}      # sample -> absorbed fraction
 slices1 = {}    # sample -> |E| viz slice
 for sample in SAMPLES:
     permittivity, nxy, _ = build(sample, 1)
-    start = time()
     esq_si, mag, iters, res = solve(permittivity, nxy, (pw_values, pw_position),
                                     (True, True, False))
     A = k0 * pixel_size * absorbed_density(esq_si, permittivity).sum() \
@@ -716,7 +715,7 @@ for sample in SAMPLES:
     slices1[sample] = mag
     fom = A / part1["A"]
     print(f"  Sample {sample}:  A = {A*100:5.2f}%   FOM = {fom:4.2f}   "
-          f"({iters} iters, res {res:.1e}, {time()-start:.1f} s)")
+          f"({iters} iters, res {res:.1e})")
 print("  (Simplified model — perfect absorber below the photodiode, no AR layer,"
       " no color filters: figures describe this model, not the physical device.)")
 
@@ -724,10 +723,10 @@ print("  (Simplified model — perfect absorber below the photodiode, no AR laye
 # ## 8. Run Part 2 — optical crosstalk
 # Runs only when `RUN_CROSSTALK = True` (section 2.1). An `N_PIX_XTALK × N_PIX_XTALK` array with absorbing side boundaries, lit on the centre pixel only. The absorbed power is summed per photodiode. The default 3×3 array is 180×180×300 voxels without boundaries; with `N_PIX_XTALK = 5` it is 300×300×300 voxels, 262.1 Mvoxel including the absorbing boundaries the solver adds outside it (section 6.1 prints these sizes for the current settings).
 #
-# Expected neighbour-total / centre at 3×3: 41.3 % (A), 100.1 % (B), 46.2 % (C). At 5×5: 45.0 % (A), 130.3 % (B), 53.7 % (C). A's share comes mostly from the Gaussian illumination tails and is the unavoidable baseline.
+# Expected neighbour-total / centre at 3×3: 41.4 % (A), 100.1 % (B), 46.3 % (C). With `N_PIX_XTALK = 5` (not run here): 45.0 % (A), 130.3 % (B), 53.7 % (C). A's share comes mostly from the Gaussian illumination tails and is the unavoidable baseline.
 #
 # * **Second ring (5×5 only):** B leaks well into it, up to 5.8 % of the centre signal two pixels away, while C's second ring stays near the flat baseline. This is what the larger array adds.
-# * **Consistency check:** the central 3×3 block does not depend on the array size.
+# * **Consistency check (5×5 only):** compare its central 3×3 block with the 3×3 run.
 
 # %%
 signals = {}    # sample -> n_pix x n_pix absorbed-power matrix
@@ -736,8 +735,8 @@ if RUN_CROSSTALK:
     n_pix = N_PIX_XTALK
     cpx = n_pix // 2                # centre-pixel index
     nxy2 = n_pix * npp
-    # Apodized Gaussian on the centre lens, FWHM = one pixel: neighbours receive
-    # essentially no direct light, so any neighbour signal IS optical crosstalk.
+    # Apodized Gaussian on the centre lens, FWHM = one pixel. Its tails also light the
+    # neighbours directly; sample A measures that baseline.
     sigma_px = (pix / pixel_size) / 2.3548          # FWHM = one pixel pitch
     gb_values, gb_position = gaussian_beam(
         shape=[(nxy2 + 0.5) * pixel_size] * 2, origin="topleft",
@@ -750,7 +749,6 @@ if RUN_CROSSTALK:
           f"absorbers on all six faces")
     for sample in SAMPLES:
         permittivity, nxy, _ = build(sample, n_pix)
-        start = time()
         esq_si, mag, iters, res = solve(permittivity, nxy, (gb_values, gb_position),
                                         (False, False, False))
         dens = absorbed_density(esq_si, permittivity)
@@ -761,7 +759,7 @@ if RUN_CROSSTALK:
         xtalk = (s.sum() - s[cpx, cpx]) / s[cpx, cpx] * 100
         print(f"  Sample {sample}:  centre signal {s[cpx, cpx]:.3e}   "
               f"neighbour total = {xtalk:5.1f}% of centre   "
-              f"({iters} iters, res {res:.1e}, {time()-start:.1f} s)")
+              f"({iters} iters, res {res:.1e})")
     b, c = signals.get("B"), signals.get("C")
     if b is not None and c is not None:
         print(f"  DTI effect: neighbour/centre  B = "
@@ -794,6 +792,7 @@ for bar, s in zip(bars, SAMPLES):
     ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height() + 0.2,
             f"{part1[s]*100:.1f}%\nFOM {part1[s]/part1['A']:.2f}",
             ha="center", fontsize=9)
+ax.set_ylim(0, 1.2 * max(vals))  # headroom for the bar labels
 ax.set_ylabel("absorbed in 3 μm photodiode (%)")
 ax.set_title("sensitivity @ 850 nm\n(uniform illumination, periodic array)")
 ax.grid(True, axis="y", alpha=0.3)
@@ -808,7 +807,7 @@ fig.savefig(f"{OUTPUT_DIR}/mx_ipa_pixel_sensitivity.png", dpi=300,
 # * **B, pyramids:** below the surface the field breaks into a grid of spots, the interference of light that the pyramids diffract into steep angles. Angled light travels a longer path through the same 3 μm, so more of it is absorbed.
 # * **C, pyramids + DTI:** the same diffracted light, now between the trench walls (the dark vertical strips), with bright spots at the pixel centres.
 #
-# The bar chart gives the result: A = 11.7 %, B = 14.4 % (FOM 1.24), C = 15.0 % (FOM 1.29). The pyramids add about a quarter more absorption, and the trenches a little more on top.
+# The bar chart gives the result: A = 11.7 %, B = 14.6 % (FOM 1.25), C = 15.1 % (FOM 1.29). The pyramids add about a quarter more absorption, and the trenches a little more on top.
 #
 # The 1.2 μm pixel is exactly 3 × 400 nm, so in the periodic Part 1 array the pyramids tile without a break.
 
@@ -854,16 +853,16 @@ if RUN_CROSSTALK and signals:
 # * **B, pyramids:** below the surface the light fans out at steep angles and crosses the dotted borders into the neighbouring pixels.
 # * **C, pyramids + DTI:** the angled light is held between the trench walls, inside the centre pixel. Below the trench bottom (4.3 μm) it is no longer confined: the lobe at about 4.5–5.5 μm can spread sideways.
 #
-# Bottom row: the signal each pixel absorbs, as % of the centre pixel. Sample A's neighbours (about 9 % each) are not crosstalk: they come from the tails of the Gaussian illumination. The meaningful number is the **excess over A**:
+# Bottom row: the signal each pixel absorbs, as % of the centre pixel. Sample A's side neighbours (about 9 % each) are not crosstalk: they come from the tails of the Gaussian illumination. The meaningful number is the **excess over A**:
 #
 # | array | A (baseline) | B | C | B − A | C − A |
 # |---|---|---|---|---|---|
-# | 3×3 | 41.3 % | 100.1 % | 46.2 % | **+59** | **+5** |
-# | 5×5 | 45.0 % | 130.3 % | 53.7 % | **+85** | **+9** |
+# | 3×3 | 41.4 % | 100.1 % | 46.3 % | **+59** | **+5** |
+# | 5×5 (`N_PIX_XTALK = 5`, not run here) | 45.0 % | 130.3 % | 53.7 % | **+85** | **+9** |
 #
-# Sample B leaks about as much light into its neighbours as it keeps at 3×3, and more at 5×5, where the second ring is included. Sample C's trenches cut the leak to a few percent. Its first ring sits slightly above flat (±x: 10.3 % vs 9.1 % at 5×5, 10.1 % vs 9.1 % at 3×3), from the light that passes under the 2 μm trenches. A trench through the full 3 μm of Si would be expected to close that path.
+# Sample B leaks about as much light into its neighbours as it keeps at 3×3, and more at 5×5, where the second ring is included. Sample C's trenches cut the leak to a few percent. Its first ring sits slightly above flat (±x: 10.1 % vs 9.1 % at 3×3, 10.3 % vs 9.1 % at 5×5), from the light that passes under the 2 μm trenches. A trench through the full 3 μm of Si would be expected to close that path.
 #
-# **Polarization:** the source is x-polarized, so B leaks hardest into ±x (about 27.5 % each, vs 11.9 % in ±y, at both array sizes). Unpolarized light would even out the split between x and y, but not the totals.
+# **Polarization:** the source is x-polarized, so B leaks hardest into ±x (27.4 % each at 3×3, vs 11.9 % in ±y). Unpolarized light would even out the split between x and y, but not the totals.
 
 # %%
 print(f"\nSaved output/{NAME}/mx_ipa_pixel_sensitivity.png"

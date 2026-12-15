@@ -24,15 +24,15 @@
 # Why a full-wave solver is required (and ray tracing is not enough)
 # ------------------------------------------------------------------
 # A ray tracer treats the microlens as an ideal imaging element and predicts a
-# point focus that the chief ray drags sideways by ~f·tan(CRA). We overlay exactly
-# that prediction (the ✕ marker) on each field map. The real field tells a
-# different story:
+# point focus that the chief ray drags sideways by ~f·tan(CRA). The ✕ marker on each
+# field map is that prediction for a lens in air, f = R_c/(n − 1), placed for
+# orientation only. The real field tells a different story:
 #   * the focus is a diffraction-limited *blob* ~λ wide, not a point — so even at
-#     normal incidence a finite fraction misses a sub-λ photosite;
+#     normal incidence a finite fraction misses the 1 μm photosite;
 #   * as the CRA grows the blob walks off the photosite AND broadens/distorts
-#     (coma + the sub-λ metal aperture diffracts), so the collected signal rolls
-#     off faster than any cos⁴/vignetting cartoon and light leaks into the
-#     neighbouring pixel — crosstalk a ray model cannot produce.
+#     (coma + the metal aperture diffracts), so the collected signal rolls off
+#     faster than any cos⁴/vignetting cartoon, while the neighbour the focus walks
+#     toward collects a growing share of it — crosstalk a ray model cannot produce.
 #
 # Geometry (2D cross-section; propagation = X, pixel pitch = Y)
 # -------------------------------------------------------------
@@ -71,7 +71,6 @@
 
 
 # %%
-from time import time
 
 import numpy as np
 import matplotlib.pyplot as plt
@@ -215,7 +214,6 @@ for theta_deg in angles_deg:
     )
 
     print(f"\nCRA = {theta_deg:>2}° — running simulation...")
-    start = time()
     u, iterations, residual_norm = simulate(
         permittivity=permittivity,
         sources=[(source_values, source_position)],
@@ -224,7 +222,7 @@ for theta_deg in angles_deg:
         boundary_width=2.5,  # absorbing boundary width, μm (≈5 λ)
         periodic=(False, False, True),  # periodic in z -> 2D (infinite in z)
     )
-    print(f"  Time {time() - start:.1f} s; Iterations {iterations}")
+    print(f"  Iterations {iterations}")
 
     ez = u[2]
     if ez.ndim == 3:
@@ -233,7 +231,8 @@ for theta_deg in angles_deg:
 
     s = collected_signal(ez)
     signals.append(s)
-    print(f"  Collected per pixel (y=2, 4, 6 μm): "
+    # Figure 2 normalises to the centre pixel at 0° instead.
+    print(f"  Collected per pixel (y=2, 4, 6 μm), relative to this angle's brightest pixel: "
           f"{np.array2string(s / s.max(), precision=3)}")
 
 signals = np.array(signals)  # (n_angles, 3)
@@ -258,7 +257,7 @@ for ax, theta_deg, ez in zip(axes.flat, angles_deg, fields):
     for yc in pixel_centers:
         ax.plot([x_metal, x_metal], [yc - photosite_width / 2, yc + photosite_width / 2],
                 color="lime", lw=3, solid_capstyle="butt")
-    # Ray-traced (paraxial) focus the chief ray would predict: walks by f·tan(CRA).
+    # Paraxial focus of the lens in air, walked by f·tan(CRA): orientation only.
     y_ray = pixel_centers[center_pixel] + focal_from_vertex * np.tan(np.deg2rad(theta_deg))
     ax.plot(x_focus, y_ray, "x", color="white", ms=11, mew=2.5)
     ax.set_xlim(1.5, nx * pixel_size)  # crop off the source run-up and its clutter
@@ -267,7 +266,7 @@ for ax, theta_deg, ez in zip(axes.flat, angles_deg, fields):
     ax.set_ylabel(r"$y~(\mu m)$ — pixel pitch")
 fig.suptitle("Microlens focus vs chief-ray angle  "
              "(green = photosite, ✕ = ray-traced focus)\n"
-             "the real focus is a ~λ diffraction blob that walks off and leaks to the neighbour",
+             "the real focus is a ~λ diffraction blob that walks off the photosite as the CRA grows",
              fontsize=11)
 fig.savefig(f"{OUTPUT_DIR}/mx_microlens_fields.png", dpi=300, bbox_inches="tight")
 
@@ -284,7 +283,7 @@ for k, (lab, (c, st)) in enumerate(zip(labels, styles)):
 ax2.set_xlabel("Chief-ray angle (deg)")
 ax2.set_ylabel("Collected signal (norm. to centre @ 0°)")
 ax2.set_title("Pixel angular response & crosstalk (centre lens lit only)\n"
-              "centre rolls off; the neighbour the focus walks toward lights up = crosstalk")
+              "centre rolls off; the neighbour the focus walks toward takes a growing share")
 ax2.grid(True, alpha=0.3)
 ax2.legend()
 fig2.tight_layout()

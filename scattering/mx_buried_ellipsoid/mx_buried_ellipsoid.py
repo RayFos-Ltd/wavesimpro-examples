@@ -23,7 +23,8 @@
 # * the scattered field in a side cut (x–z, the plane of incidence) and a top cut (x–y);
 # * the angular spectrum of the light scattered back up through the top surface, the
 #   dark-field signature a detector above the sample sees;
-# * the scattered power leaving upward and downward.
+# * the scattered |E|² summed over a plane above and a plane below the slab, a proxy for
+#   the light leaving each way (not a power flux).
 #
 # The sample is finite in every direction, with absorbing boundaries on all six faces, so
 # there are no periodic images of the inclusion. The slab is a box and the inclusion an
@@ -33,7 +34,6 @@
 # Size: 4 solves, the largest 13.44 Mvoxel including boundaries, 0.701 GB of memory (service estimate).
 
 # %%
-from time import time
 
 import numpy as np
 import matplotlib.pyplot as plt
@@ -67,7 +67,7 @@ center = np.array([8.0, 5.0, 5.0])        # ellipsoid centre
 z_src = 0.5                 # depth of the source sheet
 taper = 0.3                 # Tukey taper of the sheet along x and y
 boundary_width = 4.0        # absorbing boundary on every face, 4 λ
-z_up, z_down = 1.5, 9.0     # planes where the scattered power is read
+z_up, z_down = 1.5, 9.0     # planes, both in air, where the summed scattered |E|^2 is read
 
 theta = np.deg2rad(theta_deg)
 k0 = 2 * np.pi / wavelength
@@ -87,7 +87,8 @@ print(f"Incidence {theta_deg:.0f} deg in the x-z plane, wavelength {wavelength} 
 # The slab and the ellipsoid as shapes, in coordinates centred on the domain; the
 # reference run leaves out the ellipsoid and nothing else. The slab runs on through the
 # side absorbers, and the ellipsoid comes after it, so it wins where the two overlap. A
-# NumPy raster of the same sample draws the setup figure.
+# NumPy raster of the same sample, a voxel staircase without the sub-pixel averaging of
+# the solves, draws the setup figure.
 
 # %%
 size = np.array([nx, ny, nz]) * pixel_size
@@ -120,7 +121,7 @@ print(f"Ellipsoid in the figure's raster: {n_voxels} voxels, volume {n_voxels * 
 # ### Setup figure
 # Side cut through the ellipsoid centre (the plane of incidence) and top cut at its depth.
 # The dashed line is the source sheet, the arrow the incident direction, the dotted lines
-# the planes where the scattered power is read.
+# the planes where the summed scattered |E|² is read.
 
 # %%
 iy_c = int(center[1] / pixel_size)
@@ -182,7 +183,11 @@ for pol, (values, position) in sources.items():
 #
 # Each solve returns five monitors, one voxel thick and the full domain across: the side
 # cut through the ellipsoid centre (y), the top cut at its depth (z), the two planes above
-# the slab for the incident amplitude and the plane below it.
+# the slab for the incident amplitude and the plane below it. The scattered planes are
+# saved to buried_ellipsoid_scattered_TE.npz and _TM.npz.
+#
+# The warning that the slab and the ellipsoid may overlap is expected (the ellipsoid
+# wins); it is printed once and belongs to no particular solve.
 
 # %%
 iz_up, iz_up2, iz_down = int(z_up / pixel_size), int((z_up + 0.5) / pixel_size), int(z_down / pixel_size)
@@ -215,9 +220,8 @@ def make_setup(case, pol):
 def solve(case, pol):
     """One solve, filed in the folder NAME; returns the monitored planes as (3, n1, n2)
     arrays, keyed by monitor name."""
-    start = time()
     run = submit(make_setup(case, pol)).wait()
-    print(f"  {time() - start:.1f} s, {run.iterations} iterations, residual {run.residual_norm}")
+    print(f"  {run.iterations} iterations, residual {run.residual_norm}")
     return {m["Name"]: u.reshape(3, *[s for s in u.shape[1:] if s != 1])
             for m, u in zip(monitors, run.get_monitors())}
 
@@ -281,7 +285,8 @@ fig.savefig(f"{OUTPUT_DIR}/buried_ellipsoid_field.png", dpi=200)
 # transformed along x and y: intensity against the direction cosines (sin θ_x, sin θ_y) of
 # the waves travelling up into the air. The cross marks the specular direction of the
 # incident wave for orientation; the slab's own specular reflection is not in this field,
-# only what the inclusion scatters. Below it, the scattered power leaving up and down.
+# only what the inclusion scatters. Below it, the scattered |E|² summed over the planes
+# z_up and z_down, in arbitrary units; this is not a power flux.
 
 # %%
 pad = 4                                       # zero-padding factor for a smoother spectrum
@@ -312,7 +317,7 @@ for ax, pol in zip(axes, ("TE", "TM")):
 fig.colorbar(im, ax=axes, fraction=0.03).set_label("intensity (arb.)")
 fig.savefig(f"{OUTPUT_DIR}/buried_ellipsoid_angular.png", dpi=200)
 
-print("\nScattered power on the read planes, |E|^2 summed over the plane (arb. units)")
+print("\nScattered |E|^2 summed over each read plane (arb. units)")
 print(f"{'':4s} {'up':>10s} {'down':>10s} {'up/down':>8s}")
 for pol, u in scattered.items():
     p_up = float(np.sum(np.abs(u["up"]) ** 2))
