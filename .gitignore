@@ -32,3 +32,5 @@ CLAUDE.md
 output/
 *.npy
 *.npz
+# Input data of an example, not an output
+!photonics/mx_inverse_designed_splitter/designs.npz

@@ -57,6 +57,7 @@ which the service solves from the device's cross-section (as does the few-mode f
 |---|---|---|---:|---|
 | <a href="photonics/mx_grating_coupler"><img src="thumbnails/mx_grating_coupler.png" width="240"></a> | [`mx_grating_coupler`](photonics/mx_grating_coupler) | Maxwell 3-D | 334 | A fibre-to-chip grating coupler on 220 nm SOI, launched with the guide's own fundamental mode, solved and driven by the engine; the device is drawn as boxes, sub-pixel averaged by the service, and the run measures the angle of the emitted beam. |
 | <a href="photonics/mx_mmi_splitter"><img src="thumbnails/mx_mmi_splitter.png" width="240"></a> | [`mx_mmi_splitter`](photonics/mx_mmi_splitter) | Maxwell 3-D | 54.0 | A 1×2 multimode-interference splitter launched with the access guide's own mode: section length and output positions as design inputs, the self-imaging split read from the full-wave field. |
+| <a href="photonics/mx_inverse_designed_splitter"><img src="thumbnails/mx_inverse_designed_splitter.png" width="240"></a> | [`mx_inverse_designed_splitter`](photonics/mx_inverse_designed_splitter) | Maxwell 3-D | 174 | A 2.6 μm silicon 1×2 splitter found by inverse design to tolerate fabrication errors: six finished designs and how they evolved from noise, then the median one simulated as drawn and with every edge 12.5 nm in and out, its transmission read by a mode port. |
 | <a href="photonics/mx_directional_coupler"><img src="thumbnails/mx_directional_coupler.png" width="240"></a> | [`mx_directional_coupler`](photonics/mx_directional_coupler) | Maxwell 3-D | 37.2 | Two side-by-side SOI guides exchange power by supermode beating; laid out for a design coupling length and launched as the engine's two supermodes, whose solved indices predict the coupling length the run then measures from the field. |
 | <a href="photonics/mx_sbend_coupler"><img src="thumbnails/mx_sbend_coupler.png" width="240"></a> | [`mx_sbend_coupler`](photonics/mx_sbend_coupler) | Maxwell 3-D | 122.1 (interior, without the boundaries) | A directional coupler as laid out on a chip, with the strip, gap and port spacing of the SiEPIC EBeam standard coupler: two SOI strips brought to a 200 nm gap and apart again by S-bends whose curvature is zero at both ends, read from a GDS layout with sub-pixel averaging; mode ports give the through and cross power, the loss and the supermode indices, all modes solved by the engine's finite-difference solver. |
 | <a href="photonic_crystals/mx_photonic_crystal"><img src="thumbnails/mx_photonic_crystal.png" width="240"></a> | [`mx_photonic_crystal`](photonic_crystals/mx_photonic_crystal) | Maxwell 2-D | 1.2 | A finite square lattice of rods swept in wavelength reveals the photonic bandgap; true transmittance. |
@@ -84,12 +85,12 @@ which the service solves from the device's cross-section (as does the few-mode f
 ## Which example shows what
 | Feature | Examples |
 |---|---|
-| Monitors | `mx_fewmode_fiber`, `mx_metalens`, `mx_metalens_large_aperture`, `mx_ipa_light_trapping`, `mx_ipa_pixel`, `mx_nand_defects`, `mx_directional_coupler`, `mx_grating_coupler`, `mx_mmi_splitter`, `mx_sbend_coupler`, `mx_buried_ellipsoid`, `mx_rough_mirror`, `hmhz_oct_beam_tissue_3d`, `hmhz_oct_beam_capillary_3d` |
-| Per-axis (anisotropic) voxel sizes | `mx_directional_coupler`, `mx_mmi_splitter`, `mx_sbend_coupler` |
+| Monitors | `mx_fewmode_fiber`, `mx_metalens`, `mx_metalens_large_aperture`, `mx_ipa_light_trapping`, `mx_ipa_pixel`, `mx_nand_defects`, `mx_directional_coupler`, `mx_grating_coupler`, `mx_mmi_splitter`, `mx_inverse_designed_splitter`, `mx_sbend_coupler`, `mx_buried_ellipsoid`, `mx_rough_mirror`, `hmhz_oct_beam_tissue_3d`, `hmhz_oct_beam_capillary_3d` |
+| Per-axis (anisotropic) voxel sizes | `mx_directional_coupler`, `mx_mmi_splitter`, `mx_inverse_designed_splitter`, `mx_sbend_coupler` |
 | Sub-pixel averaging on the service | `mx_grating_coupler`, `mx_buried_ellipsoid`, `mx_fewmode_fiber`, `mx_metalens_large_aperture`, `mx_sbend_coupler`, `hmhz_oct_beam_capillary_3d` |
-| Mode sources | `mx_fewmode_fiber`, `mx_directional_coupler`, `mx_grating_coupler`, `mx_mmi_splitter`, `mx_sbend_coupler` |
-| Mode ports (`ModePort`) | `mx_mmi_splitter`, `mx_sbend_coupler` |
-| Primitives (`Box`, `Ellipsoid`) | `mx_directional_coupler`, `mx_grating_coupler`, `mx_mmi_splitter`, `mx_buried_ellipsoid`, `mx_metalens_large_aperture` |
+| Mode sources | `mx_fewmode_fiber`, `mx_directional_coupler`, `mx_grating_coupler`, `mx_mmi_splitter`, `mx_inverse_designed_splitter`, `mx_sbend_coupler` |
+| Mode ports (`ModePort`) | `mx_mmi_splitter`, `mx_inverse_designed_splitter`, `mx_sbend_coupler` |
+| Primitives (`Box`, `Ellipsoid`) | `mx_directional_coupler`, `mx_grating_coupler`, `mx_mmi_splitter`, `mx_inverse_designed_splitter`, `mx_buried_ellipsoid`, `mx_metalens_large_aperture` |
 | GDSII layout (`Gds`) | `mx_metalens_large_aperture`, `mx_sbend_coupler` |
 | STL mesh (`Stl`) | `hmhz_oct_beam_capillary_3d` |
 
@@ -112,6 +113,7 @@ estimates it.
 | `mx_nand_defects` | 8 | 34.6 | 1.80 |
 | `mx_grating_coupler` | 1 | 334 | 17.4 |
 | `mx_mmi_splitter` | 1 | 54.0 | 4.02 |
+| `mx_inverse_designed_splitter` | 3 | 174 | 9.07 |
 | `mx_directional_coupler` | 1 | 37.2 | 1.94 |
 | `mx_sbend_coupler` | 1 | 122.1 (interior, without the boundaries) | 13.28 |
 | `mx_photonic_crystal` | 18 | 1.2 | 0.06 |
